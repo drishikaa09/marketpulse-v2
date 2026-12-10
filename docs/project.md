@@ -133,7 +133,7 @@ Implementation decisions already made:
 | 1A — Core authentication | Implemented; 6 automated checks passing |
 | 1B — User management and profile | Implemented; 8 backend tests passing |
 | 2 — Company management | Implemented; 4 automated checks passing |
-| 3 — Activities and intent scoring | Next |
+| 3 — Activities and intent scoring | Implemented; 14 backend tests passing |
 | 4 — Contacts and leads | Pending |
 | 5 — Dashboard analytics | Pending |
 | 6A — Frontend foundation and authentication | Pending |

@@ -60,7 +60,7 @@ This is an educational implementation of the core ideas behind account-based mar
 | 1A - Core authentication | Implemented; 7 automated checks passing |
 | 1B - User management and profile | Implemented; 8 backend tests passing |
 | 2 - Company management | Implemented; 4 automated checks passing |
-| 3 - Activities and intent scoring | Pending |
+| 3 - Activities and intent scoring | Implemented; 14 backend tests passing |
 | 4 - Contacts and leads | Pending |
 | 5 - Dashboard analytics | Pending |
 | 6 - Frontend | Pending |
@@ -155,6 +155,7 @@ cp .env.example .env
 | `JWT_EXPIRES_IN` | JWT lifetime accepted by `jsonwebtoken` (defaults to `1d`) |
 | `ADMIN_EMAIL` | Email used by `npm run seed:admin` when no admin exists |
 | `ADMIN_PASSWORD` | Password used by `npm run seed:admin` when no admin exists |
+| `TRACKING_KEY` | Shared secret required by the activity tracking endpoint |
 
 **Never commit `.env`.** Only `.env.example`, with placeholder values, belongs in Git.
 
@@ -222,6 +223,16 @@ Registration does not accept a role assignment; protected user-management and pr
 
 Admins cannot demote or deactivate themselves or the last active admin. Passwords and password hashes are never included in user responses. Logout is client-side: discard the JWT; there is no server-side logout or token revocation endpoint.
 
+### Activities and intent
+
+| Method | Endpoint | Description | Access | Status codes |
+|---|---|---|---|---|
+| POST | `/api/activities` | Record an activity using `x-tracking-key` | Tracking key required; no JWT | 201, 200 duplicate, 400, 401, 404 |
+| GET | `/api/activities` | List activities with optional company/event filters and pagination | Any authenticated user | 200, 400, 401 |
+| GET | `/api/companies/:id/intent` | Get intent score, classification, and event-type breakdown | Any authenticated user | 200, 400, 401, 404 |
+
+`GET /api/activities` defaults to page `1` and limit `10`; the maximum limit is `100`. Set `TRACKING_KEY` in `backend/.env`; never send activity `points` from a client. New events recompute the company's score from stored activity points and cap it at `100`. A company earns `repeated_visit` points only once per UTC calendar day; later same-day visits are stored with `0` points. Repeated event IDs return `200` with `duplicate: true`.
+
 ### Companies
 
 | Method | Endpoint | Description | Access | Status codes |
@@ -241,7 +252,7 @@ Admins cannot demote or deactivate themselves or the last active admin. Password
 
 Allowed write fields are `name` (required on create), `website` (lowercased, unique when present), `industry`, `location`, `employeeCount` (integer >= 0), `annualRevenue` (number >= 0), and `status` (`prospect`, `customer`, `inactive`; default `prospect`). Clients cannot set `size`, `intentScore`, or `isArchived` directly.
 
-More sections (activities, contacts, leads, analytics) will be added after each segment is built and verified.
+Additional sections for contacts, leads, and analytics will be added after those segments are built and verified.
 
 ---
 
@@ -275,7 +286,7 @@ An ER diagram will be added at `docs/er-diagram.md`.
 
 ## Intent Scoring Engine
 
-Intent is calculated on the backend from recorded activities. `Status: pending (Segment 3).`
+Intent is calculated on the backend from recorded activities. The score is recomputed from all stored activity points after each new event and capped at `100`.
 
 | Activity | Score |
 |---|---|
@@ -295,7 +306,7 @@ Intent is calculated on the backend from recorded activities. `Status: pending (
 **Design decisions**
 
 - The final score is `min(100, raw score)`.
-- The repeated-visit bonus is counted once per company per day.
+- The repeated-visit bonus is counted once per company per UTC calendar day; later same-day repeated visits are stored with zero points.
 - An `eventId` on each activity blocks exact duplicate events from being counted twice.
 - Company size is derived from employee count: 1-50 Small, 51-250 Medium, 251+ Large.
 
@@ -303,11 +314,11 @@ Intent is calculated on the backend from recorded activities. `Status: pending (
 
 ## Testing
 
-- Run backend authentication and user-management checks from `backend/` with `npm test` (`node --test`).
+- Run backend authentication, user-management, company, and activity checks from `backend/` with `npm test` (`node --test`).
 - Starting the API with `npm start` requires valid `MONGO_URI` and `JWT_SECRET` values in `backend/.env`.
 - Postman collection: `VERIFY: path once exported`.
 
-Automated checks (`npm test`, 12 tests) cover authentication, role permissions, user endpoint validation and access control, company CRUD, derived size calculation, mass-assignment rejection, duplicate email/website conflicts, archiving, search/filtering/sorting/pagination, self-service profile/password changes, admin restrictions, and an existing token rejected after account deactivation. Endpoint tests stub database operations; persistence against a live MongoDB instance is not covered.
+Automated checks (`npm test`, 14 tests) cover authentication, role permissions, user endpoint validation and access control, company CRUD, derived size calculation, mass-assignment rejection, duplicate email/website conflicts, archiving, search/filtering/sorting/pagination, activity tracking-key validation, event deduplication (including unique-index races), scoring and UTC repeated visits, intent breakdown, self-service profile/password changes, admin restrictions, and an existing token rejected after account deactivation. Endpoint tests stub database operations; persistence against a live MongoDB instance is not covered.
 
 ---
 
