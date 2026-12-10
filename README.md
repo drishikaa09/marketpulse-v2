@@ -1,0 +1,338 @@
+# MarketPulse
+
+**Build. Analyze. Prioritize. Convert.**
+
+MarketPulse is a B2B sales and marketing intelligence platform built on the MERN stack and inspired by Demandbase. It helps a sales team see which prospect companies are interested in their product, score that interest from tracked website activity, and prioritize who to contact first.
+
+> **Documentation policy:** this README documents only implemented and verified functionality. Planned work is listed under [Roadmap](#roadmap) and is never described as done. Items marked `VERIFY` must be checked against the code before this README is committed.
+
+---
+
+## Table of Contents
+
+1. [Project Overview](#project-overview)
+2. [Development Status](#development-status)
+3. [Tech Stack](#tech-stack)
+4. [Architecture](#architecture)
+5. [Prerequisites](#prerequisites)
+6. [Installation](#installation)
+7. [Environment Variables](#environment-variables)
+8. [Running the Application](#running-the-application)
+9. [User Roles](#user-roles)
+10. [API Reference](#api-reference)
+11. [Database Overview](#database-overview)
+12. [Intent Scoring Engine](#intent-scoring-engine)
+13. [Testing](#testing)
+14. [Security](#security)
+15. [Development Workflow](#development-workflow)
+16. [Roadmap](#roadmap)
+17. [Author](#author)
+
+---
+
+## Project Overview
+
+### Problem
+
+A company selling ERP software to jewellery businesses has no central record of its prospects, cannot tell which companies are interested, and cannot prioritize its sales leads.
+
+### Solution
+
+MarketPulse provides one platform to:
+
+- Keep a central database of prospect companies and their contacts.
+- Track leads through a sales pipeline.
+- Record website visitor activity from a demo website.
+- Calculate a buying-intent score for every company on the backend.
+- Show managers analytics built from real database records.
+
+### Scope
+
+This is an educational implementation of the core ideas behind account-based marketing platforms. It is not a copy of the commercial Demandbase product.
+
+---
+
+## Development Status
+
+| Segment | Status |
+|---|---|
+| Setup and documentation | Done |
+| 1A - Core authentication | Done |
+| 1B - User management | Done |
+| 2 - Company management | Implemented; Postman verification in progress |
+| 3 - Activities and intent scoring | Pending |
+| 4 - Contacts and leads | Pending |
+| 5 - Dashboard analytics | Pending |
+| 6 - Frontend | Pending |
+| 7 - Docker, CI/CD and deployment | Pending |
+| Campaigns, tasks, notifications, Socket.IO, AI extensions | Deferred until after the core freeze |
+
+Core freeze date: **13 December 2026**.
+
+For the detailed segment table and design decisions, see [`docs/project.md`](docs/project.md).
+
+---
+
+## Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Frontend (planned) | React, JavaScript, React Router, Tailwind CSS or Bootstrap, Recharts or Chart.js (final choices to be confirmed) |
+| Backend | Node.js, Express.js, REST APIs |
+| Database | MongoDB Atlas, Mongoose |
+| Authentication | JWT, bcrypt |
+| Testing | Postman |
+| Version control | Git, GitHub |
+| Planned | Docker, CI/CD, Socket.IO |
+
+---
+
+## Architecture
+
+### Backend structure
+
+```
+backend/
+├── config/        # database connection and configuration
+├── models/        # Mongoose schemas
+├── controllers/   # request handlers
+├── routes/        # route definitions
+├── middleware/    # auth, role checks, error handling
+├── services/      # business logic
+├── utils/         # helpers
+├── app.js         # Express app setup
+└── server.js      # server entry point
+```
+
+`VERIFY: confirm this matches the actual folders in the repository, and add the frontend structure once it exists.`
+
+### Principles
+
+- Route definitions are kept separate from business logic.
+- All input is validated on the backend.
+- Authorization is enforced by the backend, never only by the frontend.
+- Errors are handled in one central place.
+- Secrets live in environment variables and are never committed.
+- Dashboard data comes from the database, never from hardcoded values.
+
+---
+
+## Prerequisites
+
+- Node.js `VERIFY: version`
+- npm
+- A MongoDB Atlas cluster (the free M0 tier is enough) or a local MongoDB installation
+- Git
+- Postman (for API testing)
+
+---
+
+## Installation
+
+```bash
+git clone https://github.com/drishikaa09/marketpulse.git
+cd marketpulse/backend
+npm install
+```
+
+`VERIFY: repository URL and backend folder name.`
+
+---
+
+## Environment Variables
+
+Copy the example file and fill in your own values:
+
+```bash
+cp .env.example .env
+```
+
+| Variable | Purpose |
+|---|---|
+| `PORT` | Port the server listens on |
+| `MONGO_URI` | MongoDB Atlas connection string |
+| `JWT_SECRET` | Secret used to sign JWTs |
+| `JWT_EXPIRES_IN` | Token lifetime |
+
+`VERIFY: replace this table with the exact variable names in .env.example.`
+
+**Never commit `.env`.** Only `.env.example`, with placeholder values, belongs in Git.
+
+---
+
+## Running the Application
+
+```bash
+# from the backend folder
+npm run dev     # development
+npm start       # production
+```
+
+`VERIFY: confirm the script names in package.json.`
+
+---
+
+## User Roles
+
+| Role | Purpose |
+|---|---|
+| Admin | Manages users and roles; full access |
+| Sales Manager | Oversees representatives, assigns companies and leads, monitors sales |
+| Sales Representative | Works assigned companies and leads, updates progress |
+| Marketing Manager | Manages campaigns and marketing analytics |
+
+Role checks are enforced in backend middleware.
+
+---
+
+## API Reference
+
+All protected endpoints require a valid JWT in the `Authorization: Bearer <token>` header.
+
+`VERIFY: confirm each path, method and permitted roles against the route files. Only list endpoints that are implemented and tested.`
+
+### Authentication
+
+| Method | Endpoint | Description | Access |
+|---|---|---|---|
+| POST | `/api/auth/register` | Register a user | VERIFY |
+| POST | `/api/auth/login` | Log in and receive a token | Public |
+
+### Users
+
+| Method | Endpoint | Description | Access |
+|---|---|---|---|
+| GET | `/api/users` | List users | VERIFY |
+
+### Companies
+
+| Method | Endpoint | Description | Access |
+|---|---|---|---|
+| GET | `/api/companies` | List companies (search, filter, sort, pagination) | VERIFY |
+| POST | `/api/companies` | Create a company | VERIFY |
+| GET | `/api/companies/:id` | Get one company | VERIFY |
+| PUT | `/api/companies/:id` | Update a company | VERIFY |
+| DELETE | `/api/companies/:id` | Delete or archive a company | VERIFY |
+
+More sections (activities, contacts, leads, analytics) will be added after each segment is built and verified.
+
+---
+
+## Database Overview
+
+The design defines nine collections. Only the first two or three are implemented so far; the Mongoose schemas in `backend/models` are the source of truth.
+
+| Collection | Purpose |
+|---|---|
+| Users | Application users, roles and hashed passwords |
+| Companies | Prospect companies with industry, location, size, status and intent score |
+| Contacts | People who work at the companies |
+| Leads | Sales opportunities linked to a company and contact |
+| Activities | Website activity events used for scoring |
+| Campaigns | Marketing campaigns |
+| CampaignAccounts | Companies attached to campaigns |
+| Tasks | Follow-up tasks |
+| Notifications | User notifications |
+
+**Relationships**
+
+- One company has many contacts.
+- A lead references a company and may reference a contact.
+- Activities belong to a company or visitor identity.
+- CampaignAccounts links campaigns and companies.
+- Notifications belong to users.
+
+An ER diagram will be added at `docs/er-diagram.md`.
+
+---
+
+## Intent Scoring Engine
+
+Intent is calculated on the backend from recorded activities. `Status: pending (Segment 3).`
+
+| Activity | Score |
+|---|---|
+| Homepage visit | +5 |
+| Product page visit | +10 |
+| Pricing page visit | +20 |
+| Brochure download | +15 |
+| Contact form submission | +30 |
+| Repeated visit | +10 |
+
+| Score | Classification |
+|---|---|
+| 0 - 39 | Low intent |
+| 40 - 69 | Medium intent |
+| 70 - 100 | High intent |
+
+**Design decisions**
+
+- The final score is `min(100, raw score)`.
+- The repeated-visit bonus is counted once per company per day.
+- An `eventId` on each activity blocks exact duplicate events from being counted twice.
+- Company size is derived from employee count: 1-50 Small, 51-250 Medium, 251+ Large.
+
+---
+
+## Testing
+
+- Backend APIs are tested manually with Postman.
+- Postman collection: `VERIFY: path once exported`.
+
+Test areas: valid and invalid registration, login, unauthorized access, role permissions, company CRUD, search/filter/sort/pagination, and (later) activity recording and score calculation.
+
+---
+
+## Security
+
+- Passwords are hashed with bcrypt and never stored in plain text.
+- JWTs are validated on the backend for every protected route.
+- Role-based access control is enforced server-side.
+- Secrets are kept in environment variables and excluded from Git.
+- Sensitive fields are not returned in API responses.
+
+---
+
+## Development Workflow
+
+This project is planned and reviewed with ChatGPT and implemented with AI coding agents under repository rules.
+
+- `docs/project.md` holds the project context, decisions and segment status.
+- `AGENTS.md` holds the rules every coding agent must follow.
+- Work is split into small segments, each with acceptance criteria.
+- A segment is marked done only after its criteria are verified by running tests, not when an agent says it is finished.
+
+### After every segment, update this README with
+
+1. What was actually built.
+2. Endpoints (method, path, permitted roles).
+3. Verified run and test instructions.
+4. Any new environment variables (names only, never values).
+5. The status row for that segment.
+
+Do not document planned features as completed. Do not rewrite unrelated sections.
+
+---
+
+## Roadmap
+
+**Core (before 13 Dec 2026)**
+- Activity tracking and intent scoring
+- Contacts and leads
+- Dashboard analytics
+- Frontend foundation, companies, scoring views and dashboard
+- Docker, CI/CD and deployment
+
+**After the core freeze**
+- Marketing campaigns
+- Tasks and notifications
+- Real-time notifications with Socket.IO
+- AI extensions (account summaries, natural language search)
+
+---
+
+## Author
+
+**Drishika Tiwari**
+B.Tech CSE (Cloud Computing), Parul University
+GitHub: [drishikaa09](https://github.com/drishikaa09)

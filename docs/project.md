@@ -1,0 +1,158 @@
+
+# MarketPulse — Project Context
+
+## 1. Overview
+MarketPulse is an AI-assisted B2B sales and marketing intelligence platform inspired by Demandbase.
+- Project: Individual B.Tech CSE Cloud Computing project.
+- Client scenario: ERP software provider selling to jewellery businesses.
+- Goal: Identify interested companies, calculate buying intent and prioritize sales opportunities.
+- Priority: Working, tested core application before the Demandbase campus drive (16–18 Dec 2026).
+- Core freeze: 13 Dec 2026.
+- AI extensions are post-drive work, not part of the core freeze.
+
+## 2. Problem
+The business lacks centralized prospect information and cannot reliably identify interested companies or prioritize sales opportunities. MarketPulse centralizes accounts, contacts, leads and website activities, then calculates buying intent.
+
+## 3. Users and Roles
+- Admin: User management, role assignment and application-wide access.
+- Sales Manager: Manage representatives, assign accounts/leads and monitor sales.
+- Sales Representative: Access assigned accounts/leads, update progress and record interactions.
+- Marketing Manager: Manage campaigns, audiences and marketing analytics.
+
+Backend APIs must enforce role permissions.
+
+## 4. Technology Stack
+- Frontend: React, JavaScript, React Router, Tailwind CSS or Bootstrap (final choice to be verified).
+- Backend: Node.js, Express.js, REST APIs.
+- Database: MongoDB Atlas, Mongoose.
+- Authentication: JWT and bcrypt.
+- Charts: Recharts or Chart.js (final choice to be verified).
+- Additional planned technologies: Socket.IO, Docker, CI/CD.
+- Testing: Postman.
+- Version control: Git and GitHub.
+
+Do not introduce dependencies without approval.
+
+## 5. Architecture and Folder Structure
+Use the existing repository architecture. Do not reorganize it without approval.
+
+Backend architecture:
+- config/
+- models/
+- controllers/
+- routes/
+- middleware/
+- services/
+- utils/
+- app.js
+- server.js
+
+Frontend architecture: Document the actual existing structure after inspection. Do not invent directories.
+
+Principles:
+- Keep business logic in backend services.
+- Keep route definitions separate from business logic.
+- Validate input on the backend.
+- Centralize error handling.
+- Use database-backed analytics.
+- Keep secrets in environment variables.
+- Avoid unnecessary duplication.
+
+## 6. Database Collections
+
+The specification defines nine collections.
+
+| Collection | Purpose and key information |
+|---|---|
+| Users | User identity, email, hashed password, role and profile. |
+| Companies | Name, website, industry, location, employeeCount, revenue, size, status and intentScore. |
+| Contacts | First name, last name, email, phone, designation and company reference. |
+| Leads | Company reference, contact reference, assigned representative, status, notes and follow-up information. |
+| Activities | Company/visitor reference, event type, page, timestamp, sessionId, eventId and metadata. |
+| Campaigns | Name, description, target criteria, dates, status and creator reference. |
+| CampaignAccounts | Campaign reference and associated company references. |
+| Tasks | Assigned user, company/lead references, due date and task status. |
+| Notifications | Recipient, notification event/content and read status. |
+
+Use existing Mongoose schemas as the source of truth for implemented fields. Verify exact field names, validation, indexes and references before modifying schemas.
+
+Relationships:
+- One company can have multiple contacts.
+- Leads reference companies and may reference contacts.
+- Activities are associated with companies or visitor identities.
+- CampaignAccounts connects campaigns and companies.
+- Tasks can reference users, companies or leads.
+- Notifications are associated with users.
+
+## 7. Intent Scoring Rules
+
+Base activity scores:
+- Homepage visit: +5
+- Product page visit: +10
+- Pricing page visit: +20
+- Brochure download: +15
+- Contact form submission: +30
+- Repeated visit: +10
+
+Classification:
+- 0–39: Low Intent
+- 40–69: Medium Intent
+- 70–100: High Intent
+
+Implementation decisions already made:
+- Company size is derived from employeeCount:
+  - 1–50: Small
+  - 51–250: Medium
+  - 251+: Large
+- Final score = min(100, raw score).
+- Repeated-visit +10 is counted once per company per day.
+- eventId prevents exact duplicate event processing.
+- Scoring is calculated on the backend.
+- Do not silently change these rules.
+
+## 8. Decisions and Reasons
+
+| Decision | Reason |
+|---|---|
+| Backend-first development | Verify business logic before frontend integration. |
+| Module-by-module implementation | Reduce integration risk and agent usage. |
+| Backend-driven scoring | Maintain one authoritative score. |
+| Score capped at 100 | Follow specification's normalization requirement. |
+| Daily repeated-visit bonus | Avoid repeatedly rewarding the same daily behaviour. |
+| eventId deduplication | Prevent duplicate event processing. |
+| Employee-count-derived size | Avoid inconsistent manually entered classifications. |
+| Campaigns, tasks, Socket.IO and AI extensions deferred | Protect the pre-drive core deadline. |
+| Minimal agent prompts | Preserve limited Antigravity usage. |
+
+## 9. Segment Status
+
+| Segment | Status |
+|---|---|
+| Setup and documentation | Done |
+| 1A — Core authentication | Done |
+| 1B — User management and RBAC | Done; verify as needed |
+| 2 — Company management | Implemented; Postman verification in progress |
+| 3 — Activities and intent scoring | Next |
+| 4 — Contacts and leads | Pending |
+| 5 — Dashboard analytics | Pending |
+| 6A — Frontend foundation and authentication | Pending |
+| 6B — Company management frontend | Pending |
+| 6C — Activity and intent frontend | Pending |
+| 6D — Contacts, leads and dashboard frontend | Pending |
+| 7A — Docker | Pending |
+| 7B — CI/CD | Pending |
+| 7C — Deployment | Pending |
+| Post-drive — Campaigns | Deferred |
+| Post-drive — Tasks and notifications | Deferred |
+| Post-drive — Socket.IO | Deferred |
+| Post-drive — AI extensions | Deferred |
+
+## 10. Working Rules
+- Understand before implementing.
+- Follow existing architecture and conventions.
+- Never invent endpoints, requirements or libraries.
+- Inspect relevant files before editing.
+- Make minimal, scoped changes.
+- Test before claiming completion.
+- Update README.md with verified facts after every segment.
+- The student must understand and be able to explain every major implementation decision.
