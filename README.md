@@ -59,7 +59,7 @@ This is an educational implementation of the core ideas behind account-based mar
 | 0 - Backend setup | Implemented; Atlas connection done IP whitelist |
 | 1A - Core authentication | Implemented; 7 automated checks passing |
 | 1B - User management and profile | Implemented; 8 backend tests passing |
-| 2 - Company management | Implemented; Postman verification in progress |
+| 2 - Company management | Implemented; 4 automated checks passing |
 | 3 - Activities and intent scoring | Pending |
 | 4 - Contacts and leads | Pending |
 | 5 - Dashboard analytics | Pending |
@@ -224,13 +224,22 @@ Admins cannot demote or deactivate themselves or the last active admin. Password
 
 ### Companies
 
-| Method | Endpoint | Description | Access |
-|---|---|---|---|
-| GET | `/api/companies` | List companies (search, filter, sort, pagination) | VERIFY |
-| POST | `/api/companies` | Create a company | VERIFY |
-| GET | `/api/companies/:id` | Get one company | VERIFY |
-| PUT | `/api/companies/:id` | Update a company | VERIFY |
-| DELETE | `/api/companies/:id` | Delete or archive a company | VERIFY |
+| Method | Endpoint | Description | Access | Status codes |
+|---|---|---|---|---|
+| GET | `/api/companies` | List companies with pagination, search, filters, sorting, and archive control | Any authenticated user | 200, 400, 401 |
+| POST | `/api/companies` | Create a company (`size` derived from `employeeCount`) | Admin, Sales Manager | 201, 400, 401, 403, 409 |
+| GET | `/api/companies/:id` | Get one company by ID | Any authenticated user | 200, 400, 401, 404 |
+| PUT | `/api/companies/:id` | Update allowed company fields (`size` recomputed when `employeeCount` changes) | Admin, Sales Manager | 200, 400, 401, 403, 404, 409 |
+| DELETE | `/api/companies/:id` | Archive a company (`isArchived: true`; no hard delete) | Admin | 200, 400, 401, 403, 404 |
+
+`GET /api/companies` query parameters:
+- `page` (default `1`), `limit` (default `10`, max `100`): returns `data`, `page`, `limit`, `total`, and `totalPages`.
+- `search`: case-insensitive, regex-escaped match on `name`.
+- `industry`, `location`, `size` (`small`, `medium`, `large`), `status` (`prospect`, `customer`, `inactive`): field filters.
+- `sortBy` (`name`, `intentScore`, `annualRevenue`, `createdAt`; default `createdAt`) and `order` (`asc`, `desc`; default `desc`).
+- `includeArchived`: set to `true` to include archived companies (excluded by default).
+
+Allowed write fields are `name` (required on create), `website` (lowercased, unique when present), `industry`, `location`, `employeeCount` (integer >= 0), `annualRevenue` (number >= 0), and `status` (`prospect`, `customer`, `inactive`; default `prospect`). Clients cannot set `size`, `intentScore`, or `isArchived` directly.
 
 More sections (activities, contacts, leads, analytics) will be added after each segment is built and verified.
 
@@ -298,7 +307,7 @@ Intent is calculated on the backend from recorded activities. `Status: pending (
 - Starting the API with `npm start` requires valid `MONGO_URI` and `JWT_SECRET` values in `backend/.env`.
 - Postman collection: `VERIFY: path once exported`.
 
-Automated checks cover authentication, role permissions, user endpoint validation and access control, pagination, duplicate email handling, self-service profile/password changes, admin restrictions, and an existing token rejected after account deactivation. Endpoint tests stub database operations; persistence against a live MongoDB instance is not covered.
+Automated checks (`npm test`, 12 tests) cover authentication, role permissions, user endpoint validation and access control, company CRUD, derived size calculation, mass-assignment rejection, duplicate email/website conflicts, archiving, search/filtering/sorting/pagination, self-service profile/password changes, admin restrictions, and an existing token rejected after account deactivation. Endpoint tests stub database operations; persistence against a live MongoDB instance is not covered.
 
 ---
 
