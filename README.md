@@ -57,7 +57,7 @@ This is an educational implementation of the core ideas behind account-based mar
 | Segment | Status |
 |---|---|
 | 0 - Backend setup | Implemented; Atlas connection done IP whitelist |
-| 1A - Core authentication | Done |
+| 1A - Core authentication | Implemented; 7 automated checks passing |
 | 1B - User management | Done |
 | 2 - Company management | Implemented; Postman verification in progress |
 | 3 - Activities and intent scoring | Pending |
@@ -151,8 +151,14 @@ cp .env.example .env
 |---|---|
 | `PORT` | Port the server listens on |
 | `MONGO_URI` | MongoDB Atlas connection string |
+| `JWT_SECRET` | Secret used to sign and verify JWTs; provide at least 32 characters |
+| `JWT_EXPIRES_IN` | JWT lifetime accepted by `jsonwebtoken` (defaults to `1d`) |
+| `ADMIN_EMAIL` | Email used by `npm run seed:admin` when no admin exists |
+| `ADMIN_PASSWORD` | Password used by `npm run seed:admin` when no admin exists |
 
 **Never commit `.env`.** Only `.env.example`, with placeholder values, belongs in Git.
+
+To create the initial admin account, configure `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `backend/.env`, then run `npm run seed:admin` from `backend/`. It does nothing if an admin already exists and never logs the password.
 
 ---
 
@@ -170,10 +176,10 @@ npm start       # production (node server.js)
 
 | Role | Purpose |
 |---|---|
-| Admin | Manages users and roles; full access |
-| Sales Manager | Oversees representatives, assigns companies and leads, monitors sales |
-| Sales Representative | Works assigned companies and leads, updates progress |
-| Marketing Manager | Manages campaigns and marketing analytics |
+| Admin (`admin`) | Manages users and roles; full access |
+| Sales Manager (`sales_manager`) | Oversees representatives, assigns companies and leads, monitors sales |
+| Sales Representative (`sales_representative`) | Works assigned companies and leads, updates progress |
+| Marketing Manager (`marketing_manager`) | Manages campaigns and marketing analytics |
 
 Role checks are enforced in backend middleware.
 
@@ -195,8 +201,11 @@ All protected endpoints require a valid JWT in the `Authorization: Bearer <token
 
 | Method | Endpoint | Description | Access |
 |---|---|---|---|
-| POST | `/api/auth/register` | Register a user | VERIFY |
+| POST | `/api/auth/register` | Register a user with the `sales_representative` role and receive a token | Public |
 | POST | `/api/auth/login` | Log in and receive a token | Public |
+| GET | `/api/auth/me` | Return the authenticated user | Any authenticated user |
+
+Registration does not accept a role assignment. The authentication and role-check middleware are available for protected routes; no protected business endpoint is part of this segment.
 
 ### Users
 
@@ -276,10 +285,11 @@ Intent is calculated on the backend from recorded activities. `Status: pending (
 
 ## Testing
 
-- Backend APIs are tested manually with Postman.
+- Run backend automated authentication checks from `backend/` with `npm test` (`node --test`).
+- Starting the API with `npm start` requires valid `MONGO_URI` and `JWT_SECRET` values in `backend/.env`.
 - Postman collection: `VERIFY: path once exported`.
 
-Test areas: valid and invalid registration, login, unauthorized access, role permissions, company CRUD, search/filter/sort/pagination, and (later) activity recording and score calculation.
+Authentication checks cover registration validation, role assignment prevention, login credentials, JWT verification, `/api/auth/me` missing/malformed/valid token handling, role permissions, and duplicate-key error responses. The `/me` HTTP test stubs user lookup; database persistence and running the admin seed against MongoDB are not exercised by these automated checks.
 
 ---
 

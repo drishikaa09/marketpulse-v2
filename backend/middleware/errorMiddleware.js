@@ -12,11 +12,14 @@ const notFound = (req, res, next) => {
  */
 const errorHandler = (err, req, res, next) => {
   const statusCode =
-    err.statusCode || (res.statusCode && res.statusCode !== 200 ? res.statusCode : 500);
+    err.statusCode ||
+    (err.name === 'ValidationError' ? 400 : null) ||
+    (err.code === 11000 ? 409 : null) ||
+    (res.statusCode && res.statusCode !== 200 ? res.statusCode : 500);
 
   res.status(statusCode).json({
     success: false,
-    message: err.message || 'Internal Server Error',
+    message: statusCode >= 500 ? 'Internal Server Error' : err.message || 'Request failed',
   });
 };
 

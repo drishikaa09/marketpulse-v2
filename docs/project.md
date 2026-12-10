@@ -18,6 +18,7 @@ The business lacks centralized prospect information and cannot reliably identify
 - Sales Manager: Manage representatives, assign accounts/leads and monitor sales.
 - Sales Representative: Access assigned accounts/leads, update progress and record interactions.
 - Marketing Manager: Manage campaigns, audiences and marketing analytics.
+- Stored role values: `admin`, `sales_manager`, `sales_representative`, `marketing_manager`.
 
 Backend APIs must enforce role permissions.
 
@@ -129,7 +130,7 @@ Implementation decisions already made:
 | Segment | Status |
 |---|---|
 | 0 — Backend setup | Implemented; Atlas connection pending IP whitelist |
-| 1A — Core authentication | Done |
+| 1A — Core authentication | Implemented; 6 automated checks passing |
 | 1B — User management and RBAC | Done; verify as needed |
 | 2 — Company management | Implemented; Postman verification in progress |
 | 3 — Activities and intent scoring | Next |
