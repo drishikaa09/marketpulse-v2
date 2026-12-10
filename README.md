@@ -56,7 +56,7 @@ This is an educational implementation of the core ideas behind account-based mar
 
 | Segment | Status |
 |---|---|
-| Setup and documentation | Done |
+| 0 - Backend setup | Implemented; Atlas connection done IP whitelist |
 | 1A - Core authentication | Done |
 | 1B - User management | Done |
 | 2 - Company management | Implemented; Postman verification in progress |
@@ -104,7 +104,7 @@ backend/
 └── server.js      # server entry point
 ```
 
-`VERIFY: confirm this matches the actual folders in the repository, and add the frontend structure once it exists.`
+Frontend structure will be documented once the frontend exists.
 
 ### Principles
 
@@ -151,10 +151,6 @@ cp .env.example .env
 |---|---|
 | `PORT` | Port the server listens on |
 | `MONGO_URI` | MongoDB Atlas connection string |
-| `JWT_SECRET` | Secret used to sign JWTs |
-| `JWT_EXPIRES_IN` | Token lifetime |
-
-`VERIFY: replace this table with the exact variable names in .env.example.`
 
 **Never commit `.env`.** Only `.env.example`, with placeholder values, belongs in Git.
 
@@ -164,11 +160,9 @@ cp .env.example .env
 
 ```bash
 # from the backend folder
-npm run dev     # development
-npm start       # production
+npm run dev     # development (nodemon server.js)
+npm start       # production (node server.js)
 ```
-
-`VERIFY: confirm the script names in package.json.`
 
 ---
 
@@ -190,6 +184,12 @@ Role checks are enforced in backend middleware.
 All protected endpoints require a valid JWT in the `Authorization: Bearer <token>` header.
 
 `VERIFY: confirm each path, method and permitted roles against the route files. Only list endpoints that are implemented and tested.`
+
+### Health
+
+| Method | Endpoint | Description | Access |
+|---|---|---|---|
+| GET | `/api/health` | Check API status | Public |
 
 ### Authentication
 

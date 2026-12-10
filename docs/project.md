@@ -128,7 +128,7 @@ Implementation decisions already made:
 
 | Segment | Status |
 |---|---|
-| Setup and documentation | Done |
+| 0 — Backend setup | Implemented; Atlas connection pending IP whitelist |
 | 1A — Core authentication | Done |
 | 1B — User management and RBAC | Done; verify as needed |
 | 2 — Company management | Implemented; Postman verification in progress |
