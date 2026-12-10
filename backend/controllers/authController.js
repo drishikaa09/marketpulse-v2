@@ -76,7 +76,7 @@ const login = async (req, res) => {
   }
 
   const user = await User.findOne({ email: email.trim().toLowerCase() }).select('+password');
-  if (!user || !(await user.comparePassword(password))) {
+  if (!user || !user.isActive || !(await user.comparePassword(password))) {
     return res.status(401).json({
       success: false,
       message: 'Invalid email or password',

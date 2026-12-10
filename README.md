@@ -58,7 +58,7 @@ This is an educational implementation of the core ideas behind account-based mar
 |---|---|
 | 0 - Backend setup | Implemented; Atlas connection done IP whitelist |
 | 1A - Core authentication | Implemented; 7 automated checks passing |
-| 1B - User management | Done |
+| 1B - User management and profile | Implemented; 8 backend tests passing |
 | 2 - Company management | Implemented; Postman verification in progress |
 | 3 - Activities and intent scoring | Pending |
 | 4 - Contacts and leads | Pending |
@@ -199,19 +199,28 @@ All protected endpoints require a valid JWT in the `Authorization: Bearer <token
 
 ### Authentication
 
-| Method | Endpoint | Description | Access |
-|---|---|---|---|
-| POST | `/api/auth/register` | Register a user with the `sales_representative` role and receive a token | Public |
-| POST | `/api/auth/login` | Log in and receive a token | Public |
-| GET | `/api/auth/me` | Return the authenticated user | Any authenticated user |
+| Method | Endpoint | Description | Access | Status codes |
+|---|---|---|---|---|
+| POST | `/api/auth/register` | Register a user with the `sales_representative` role and receive a token | Public | 201, 400, 409 |
+| POST | `/api/auth/login` | Log in and receive a token | Public | 200, 400, 401 |
+| GET | `/api/auth/me` | Return the authenticated user | Any authenticated user | 200, 401 |
 
-Registration does not accept a role assignment. The authentication and role-check middleware are available for protected routes; no protected business endpoint is part of this segment.
+Registration does not accept a role assignment; protected user-management and profile endpoints are listed below.
 
 ### Users
 
-| Method | Endpoint | Description | Access |
-|---|---|---|---|
-| GET | `/api/users` | List users | VERIFY |
+| Method | Endpoint | Description | Access | Status codes |
+|---|---|---|---|---|
+| GET | `/api/users` | List users (`page` and `limit`; default 1 and 20, maximum limit 100) | Admin | 200, 400, 401, 403 |
+| GET | `/api/users/me` | Get current user's profile | Any authenticated user | 200, 401 |
+| PATCH | `/api/users/me` | Update own name only | Any authenticated user | 200, 400, 401 |
+| PATCH | `/api/users/me/password` | Change password using current and new passwords | Any authenticated user | 200, 400, 401 |
+| POST | `/api/users` | Create a user | Admin | 201, 400, 401, 403, 409 |
+| GET | `/api/users/:id` | Get a user by ID | Admin | 200, 400, 401, 403, 404 |
+| PUT | `/api/users/:id` | Update name, email, role, or active status | Admin | 200, 400, 401, 403, 404, 409 |
+| PATCH | `/api/users/:id/deactivate` | Deactivate a user; accounts are not deleted | Admin | 200, 400, 401, 403, 404 |
+
+Admins cannot demote or deactivate themselves or the last active admin. Passwords and password hashes are never included in user responses. Logout is client-side: discard the JWT; there is no server-side logout or token revocation endpoint.
 
 ### Companies
 
@@ -285,11 +294,11 @@ Intent is calculated on the backend from recorded activities. `Status: pending (
 
 ## Testing
 
-- Run backend automated authentication checks from `backend/` with `npm test` (`node --test`).
+- Run backend authentication and user-management checks from `backend/` with `npm test` (`node --test`).
 - Starting the API with `npm start` requires valid `MONGO_URI` and `JWT_SECRET` values in `backend/.env`.
 - Postman collection: `VERIFY: path once exported`.
 
-Authentication checks cover registration validation, role assignment prevention, login credentials, JWT verification, `/api/auth/me` missing/malformed/valid token handling, role permissions, and duplicate-key error responses. The `/me` HTTP test stubs user lookup; database persistence and running the admin seed against MongoDB are not exercised by these automated checks.
+Automated checks cover authentication, role permissions, user endpoint validation and access control, pagination, duplicate email handling, self-service profile/password changes, admin restrictions, and an existing token rejected after account deactivation. Endpoint tests stub database operations; persistence against a live MongoDB instance is not covered.
 
 ---
 

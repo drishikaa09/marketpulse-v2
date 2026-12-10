@@ -41,6 +41,10 @@ const userSchema = new mongoose.Schema(
       default: 'sales_representative',
       required: true,
     },
+    isActive: {
+      type: Boolean,
+      default: true,
+    },
   },
   {
     timestamps: true,

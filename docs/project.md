@@ -131,7 +131,7 @@ Implementation decisions already made:
 |---|---|
 | 0 — Backend setup | Implemented; Atlas connection pending IP whitelist |
 | 1A — Core authentication | Implemented; 6 automated checks passing |
-| 1B — User management and RBAC | Done; verify as needed |
+| 1B — User management and profile | Implemented; 8 backend tests passing |
 | 2 — Company management | Implemented; Postman verification in progress |
 | 3 — Activities and intent scoring | Next |
 | 4 — Contacts and leads | Pending |

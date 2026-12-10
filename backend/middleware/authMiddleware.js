@@ -23,7 +23,7 @@ const authenticateToken = async (req, res, next) => {
     }
 
     const user = await User.findById(payload.sub);
-    if (!user) {
+    if (!user || !user.isActive) {
       return sendUnauthorized(res);
     }
 

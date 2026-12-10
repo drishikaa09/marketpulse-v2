@@ -111,8 +111,8 @@ test('login normalizes email, verifies bcrypt passwords, and rejects invalid cre
 
 test('authentication rejects missing and invalid tokens and attaches the current user', async (t) => {
   const originalFindById = User.findById;
-  const user = { id: 'user-id', role: 'sales_representative' };
-  User.findById = async () => user;
+  const user = { id: 'user-id', role: 'sales_representative', isActive: true };
+  User.findById = async (id) => (id === 'deleted-id' ? null : user);
   t.after(() => {
     User.findById = originalFindById;
   });
@@ -138,6 +138,14 @@ test('authentication rejects missing and invalid tokens and attaches the current
   });
   assert.equal(nextCalled, true);
   assert.equal(req.user, user);
+
+  const deletedUserResponse = makeResponse();
+  await authenticateToken(
+    { headers: { authorization: `Bearer ${signToken('deleted-id')}` } },
+    deletedUserResponse,
+    () => assert.fail('Deleted users must not authenticate')
+  );
+  assert.equal(deletedUserResponse.statusCode, 401);
 });
 
 test('GET /api/auth/me rejects missing and malformed tokens and returns the authenticated user', async (t) => {
@@ -186,6 +194,7 @@ test('role middleware allows matching roles and denies other roles', async () =>
     'marketing_manager',
   ]);
   assert.equal(User.schema.path('password').options.select, false);
+  assert.equal(User.schema.path('isActive').defaultValue, true);
   const overlongPassword = new User({
     name: 'Test User',
     email: 'user@example.com',
