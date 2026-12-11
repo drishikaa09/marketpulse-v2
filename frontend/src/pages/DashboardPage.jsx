@@ -1,17 +1,24 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
+  Area,
+  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
   Legend,
-  Line,
-  LineChart,
+  Pie,
+  PieChart,
+  Cell,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
 import { getDashboardRequest } from '../api/analyticsApi';
+import { getActivitiesRequest } from '../api/activitiesApi';
+import { getCompaniesRequest } from '../api/companiesApi';
+import { useAuth } from '../context/authContext';
 import {
   Badge,
   Card,
@@ -22,9 +29,9 @@ import {
 } from '../components/ui';
 
 const COLORS = {
-  primary: '#4f46e5',
-  secondary: '#64748b',
-  accent: '#10b981',
+  primary: '#20CFFF',
+  secondary: '#477FA8',
+  accent: '#268BFF',
 };
 
 const numberFormatter = new Intl.NumberFormat('en-US');
@@ -51,17 +58,28 @@ const ChartEmpty = ({ title = 'No data available' }) => (
 );
 
 const DashboardPage = () => {
+  const { user } = useAuth();
   const [dashboard, setDashboard] = useState(null);
+  const [recentActivities, setRecentActivities] = useState([]);
+  const [companyNames, setCompanyNames] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reloadNonce, setReloadNonce] = useState(0);
 
   useEffect(() => {
     let active = true;
-    getDashboardRequest()
-      .then((data) => {
+    Promise.all([
+      getDashboardRequest(),
+      getActivitiesRequest({ limit: 6, page: 1 }),
+      getCompaniesRequest({ limit: 100 }),
+    ])
+      .then(([data, activityResult, companyResult]) => {
         if (!active) return;
         setDashboard(data);
+        setRecentActivities(activityResult.activities || []);
+        setCompanyNames(Object.fromEntries(
+          (companyResult.data || []).map((company) => [company.id, company.name])
+        ));
         setError('');
       })
       .catch((err) => {
@@ -96,17 +114,6 @@ const DashboardPage = () => {
   const metrics = dashboard?.metrics || {};
   const charts = dashboard?.charts || {};
 
-  const metricCards = [
-    ['totalCompanies', 'Total companies', numberFormatter.format(metrics.totalCompanies)],
-    ['totalContacts', 'Total contacts', numberFormatter.format(metrics.totalContacts)],
-    ['totalLeads', 'Total leads', numberFormatter.format(metrics.totalLeads)],
-    ['highIntentAccounts', 'High-intent accounts', numberFormatter.format(metrics.highIntentAccounts)],
-    ['activeCampaigns', 'Active campaigns', numberFormatter.format(metrics.activeCampaigns)],
-    ['convertedLeads', 'Converted leads', numberFormatter.format(metrics.convertedLeads)],
-    ['conversionRate', 'Conversion rate', `${Number(metrics.conversionRate).toFixed(1)}%`],
-    ['revenuePipeline', 'Revenue pipeline', currencyFormatter.format(metrics.revenuePipeline)],
-  ].filter(([key]) => Object.prototype.hasOwnProperty.call(metrics, key));
-
   const statusData = Array.isArray(charts.leadsByStatus)
     ? charts.leadsByStatus.map((item) => ({
         status: item.status,
@@ -114,6 +121,25 @@ const DashboardPage = () => {
         count: item.count,
       }))
     : [];
+
+  const openLeadStatuses = ['new', 'contacted', 'qualified', 'proposal', 'negotiation'];
+  const openLeadCount = statusData
+    .filter((item) => openLeadStatuses.includes(item.status))
+    .reduce((sum, item) => sum + Number(item.count || 0), 0);
+
+  const metricCards = [
+    ['totalCompanies', 'Total companies', numberFormatter.format(metrics.totalCompanies)],
+    ['highIntentAccounts', 'High-intent accounts', numberFormatter.format(metrics.highIntentAccounts)],
+    ['activeLeads', 'Active leads', numberFormatter.format(openLeadCount)],
+    ['revenuePipeline', 'Revenue pipeline', currencyFormatter.format(metrics.revenuePipeline)],
+    ['conversionRate', 'Conversion rate', `${Number(metrics.conversionRate).toFixed(1)}%`],
+  ].filter(([key]) => {
+    if (key === 'activeLeads') return Object.prototype.hasOwnProperty.call(charts, 'leadsByStatus');
+    if (key === 'revenuePipeline' || key === 'conversionRate') {
+      return Object.prototype.hasOwnProperty.call(metrics, key);
+    }
+    return Object.prototype.hasOwnProperty.call(metrics, key);
+  });
 
   const industryData = Array.isArray(charts.companiesByIndustry)
     ? charts.companiesByIndustry.map((item) => ({
@@ -142,7 +168,15 @@ const DashboardPage = () => {
     : [];
 
   const highIntentColumns = [
-    { key: 'name', header: 'Company' },
+    {
+      key: 'name',
+      header: 'Company',
+      render: (company) => (
+        <Link to={`/companies/${company.id}`} className="font-medium text-cyan-300 hover:text-cyan-200">
+          {company.name}
+        </Link>
+      ),
+    },
     {
       key: 'industry',
       header: 'Industry',
@@ -152,31 +186,51 @@ const DashboardPage = () => {
       key: 'intentScore',
       header: 'Intent',
       align: 'right',
-      render: (company) => (
-        <Badge variant="emerald" className="ml-auto">
-          {numberFormatter.format(company.intentScore)}
-        </Badge>
-      ),
+      render: (company) => {
+        const classification =
+          company.intentScore >= 70
+            ? ['High', 'emerald']
+            : company.intentScore >= 40
+              ? ['Medium', 'amber']
+              : ['Low', 'neutral'];
+        return (
+          <div className="flex min-w-28 items-center justify-end gap-2">
+            <div className="h-1.5 w-14 overflow-hidden rounded-full bg-slate-700">
+              <div
+                className="h-full rounded-full bg-cyan-400"
+                style={{ width: `${Math.min(100, company.intentScore)}%` }}
+              />
+            </div>
+            <Badge variant={classification[1]}>{classification[0]}</Badge>
+            <span className="w-8 text-right tabular-nums text-slate-200">
+              {numberFormatter.format(company.intentScore)}
+            </span>
+          </div>
+        );
+      },
     },
   ];
 
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight text-slate-900">Dashboard</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Current account, pipeline, and intent overview.
+        <p className="text-xs font-medium uppercase tracking-[.18em] text-cyan-300/70">Revenue intelligence</p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-100">
+          Good {new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 18 ? 'afternoon' : 'evening'}, {String(user?.name || 'there').split(' ')[0]}
+        </h1>
+        <p className="mt-1 text-sm text-slate-400">
+          Your accounts, pipeline, and intent signals at a glance.
         </p>
       </div>
 
       {metricCards.length > 0 ? (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
           {metricCards.map(([key, label, value]) => (
             <Card key={key} className="min-w-0">
-              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+              <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
                 {label}
               </p>
-              <p className="mt-2 text-xl font-semibold tabular-nums text-slate-900">
+              <p className="mt-2 text-xl font-semibold tabular-nums text-slate-100">
                 {value}
               </p>
             </Card>
@@ -184,42 +238,72 @@ const DashboardPage = () => {
         </div>
       ) : null}
 
+      <Card title="Recent activity" subtitle="Newest events">
+        {recentActivities.length === 0 ? (
+          <EmptyState title="No recent activity" description="Tracked events will appear here." />
+        ) : (
+          <div className="divide-y divide-[rgba(120,170,255,.08)]">
+            {recentActivities.slice(0, 6).map((activity) => (
+              <div key={activity.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                <span className="h-2 w-2 shrink-0 rounded-full bg-cyan-400 shadow-[0_0_12px_rgba(32,207,255,.5)]" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm text-slate-200">{capitalizeStatus(activity.eventType?.replaceAll('_', ' ') || 'Activity')}</p>
+                  <p className="text-xs text-slate-500">{companyNames[activity.companyId] || 'Company'}</p>
+                </div>
+                <p className="whitespace-nowrap text-xs tabular-nums text-slate-500">
+                  {activity.occurredAt ? new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(
+                    Math.round((new Date(activity.occurredAt).getTime() - Date.now()) / 3600000),
+                    'hour'
+                  ) : '—'}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
       <div className="grid gap-4 xl:grid-cols-2">
         {Object.prototype.hasOwnProperty.call(charts, 'leadsByStatus') ? (
           <Card title="Leads by status" subtitle="Current lead pipeline">
             {statusData.length === 0 ? (
               <ChartEmpty title="No leads" />
             ) : (
-              <div className="h-64">
+              <div className="grid h-64 grid-cols-[minmax(180px,1fr)_auto] items-center gap-3">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={statusData} margin={{ top: 8, right: 8, bottom: 8, left: 0 }}>
-                    <CartesianGrid stroke="#e2e8f0" vertical={false} />
-                    <XAxis
-                      dataKey="label"
-                      tick={{ fill: '#64748b', fontSize: 12 }}
-                      axisLine={false}
-                      tickLine={false}
-                    />
-                    <YAxis
-                      allowDecimals={false}
-                      tickFormatter={(value) => numberFormatter.format(value)}
-                      tick={{ fill: '#64748b', fontSize: 12 }}
-                      axisLine={false}
-                      tickLine={false}
-                    />
-                    <Tooltip
-                      formatter={(value) => [numberFormatter.format(value), 'Leads']}
-                      contentStyle={{ borderRadius: 6, borderColor: '#e2e8f0', fontSize: 12 }}
-                    />
-                    <Bar
+                  <PieChart>
+                    <Pie
+                      data={statusData}
                       dataKey="count"
-                      name="Leads"
-                      fill={COLORS.primary}
-                      radius={[3, 3, 0, 0]}
+                      nameKey="label"
+                      innerRadius={58}
+                      outerRadius={86}
+                      paddingAngle={2}
                       isAnimationActive={false}
+                    >
+                      {statusData.map((item, index) => (
+                        <Cell
+                          key={item.status}
+                          fill={['#20CFFF','#268BFF','#477FA8','#10B981','#F59E0B','#94A3B8','#EF4444'][index % 7]}
+                        />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      formatter={(value, name) => [numberFormatter.format(value), name]}
+                      contentStyle={{ borderRadius: 6, borderColor: 'rgba(120,170,255,.18)', background: '#101B2B', color: '#F1F5FA', fontSize: 12 }}
                     />
-                  </BarChart>
+                  </PieChart>
                 </ResponsiveContainer>
+                <div className="max-h-52 space-y-2 overflow-y-auto pr-1">
+                  {statusData.map((item, index) => (
+                    <div key={item.status} className="flex min-w-32 items-center justify-between gap-3 text-xs">
+                      <span className="flex items-center gap-2 text-slate-400">
+                        <span className="h-2 w-2 rounded-full" style={{ background: ['#20CFFF','#268BFF','#477FA8','#10B981','#F59E0B','#94A3B8','#EF4444'][index % 7] }} />
+                        {item.label}
+                      </span>
+                      <span className="tabular-nums text-slate-200">{numberFormatter.format(item.count)}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
           </Card>
@@ -280,36 +364,41 @@ const DashboardPage = () => {
             ) : (
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={monthlyData} margin={{ top: 8, right: 8, bottom: 8, left: 0 }}>
-                    <CartesianGrid stroke="#e2e8f0" vertical={false} />
+                  <AreaChart data={monthlyData} margin={{ top: 8, right: 8, bottom: 8, left: 0 }}>
+                    <defs>
+                      <linearGradient id="leadArea" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#20CFFF" stopOpacity={0.32} />
+                        <stop offset="100%" stopColor="#268BFF" stopOpacity={0.02} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid stroke="rgba(120,170,255,.10)" vertical={false} />
                     <XAxis
                       dataKey="month"
-                      tick={{ fill: '#64748b', fontSize: 12 }}
+                      tick={{ fill: '#91A2B7', fontSize: 12 }}
                       axisLine={false}
                       tickLine={false}
                     />
                     <YAxis
                       allowDecimals={false}
                       tickFormatter={(value) => numberFormatter.format(value)}
-                      tick={{ fill: '#64748b', fontSize: 12 }}
+                      tick={{ fill: '#91A2B7', fontSize: 12 }}
                       axisLine={false}
                       tickLine={false}
                     />
                     <Tooltip
                       formatter={(value) => [numberFormatter.format(value), 'Leads']}
-                      contentStyle={{ borderRadius: 6, borderColor: '#e2e8f0', fontSize: 12 }}
+                      contentStyle={{ borderRadius: 6, borderColor: 'rgba(120,170,255,.18)', background: '#101B2B', color: '#F1F5FA', fontSize: 12 }}
                     />
-                    <Line
-                      type="linear"
+                    <Area
+                      type="monotone"
                       dataKey="count"
                       name="Leads"
                       stroke={COLORS.primary}
+                      fill="url(#leadArea)"
                       strokeWidth={2}
-                      dot={{ r: 3, fill: COLORS.primary }}
-                      activeDot={{ r: 4 }}
                       isAnimationActive={false}
                     />
-                  </LineChart>
+                  </AreaChart>
                 </ResponsiveContainer>
               </div>
             )}
