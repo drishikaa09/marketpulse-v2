@@ -64,6 +64,7 @@ This is an educational implementation of the core ideas behind account-based mar
 | 4 - Contacts and leads | Implemented; 6 audit checks passing |
 | 5 - Dashboard analytics | Implemented; automated analytics tests passing |
 | 6 - Frontend | Dashboard, foundation, auth, layout, Companies, company details, Contacts and Leads implemented; lint and build passing (browser/live verification pending) |
+| Profile and user management frontend | Implemented; lint and build passing |
 | 7 - Docker, CI/CD and deployment | Pending |
 | Campaigns, tasks, notifications, Socket.IO, AI extensions | Deferred until after the core freeze |
 
@@ -168,6 +169,7 @@ cp .env.example .env
 | `ADMIN_EMAIL` | Email used by `npm run seed:admin` when no admin exists |
 | `ADMIN_PASSWORD` | Password used by `npm run seed:admin` when no admin exists |
 | `TRACKING_KEY` | Shared secret required by the activity tracking endpoint |
+| `DEMO_SEED_PASSWORD` | Password used only for demo users created by `npm run seed:demo`; never stored or printed by the script |
 | `CORS_ORIGINS` | Comma-separated allowed browser origins for CORS (defaults to `http://localhost:5173`) |
 
 | `VITE_API_BASE_URL` | Optional frontend override for API base URL (defaults to `/api` via Vite proxy) |
@@ -370,6 +372,7 @@ Intent is calculated on the backend from recorded activities. The score is recom
 - Run the live Segment 4 HTTP check from `backend/` with `npm run live:segment4` after setting the live-check inputs listed above.
 - Create the live Segment 4 fixtures and print the PowerShell variables with `npm run live:segment4:setup`, then run `npm run live:segment4`.
 - Run frontend lint and build from `frontend/` with `npm run lint` and `npm run build`.
+- Run demo seeding from `backend/` with `DEMO_SEED_PASSWORD` configured; use `npm run seed:demo`.
 - Starting the API with `npm start` requires valid `MONGO_URI` and `JWT_SECRET` values in `backend/.env`.
 - Postman collection: `VERIFY: path once exported`.
 

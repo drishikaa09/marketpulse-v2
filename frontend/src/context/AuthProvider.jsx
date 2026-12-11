@@ -69,6 +69,11 @@ export const AuthProvider = ({ children }) => {
     return data.user;
   }, []);
 
+  const updateUser = useCallback((nextUser) => {
+    setStoredUser(nextUser);
+    setUser(nextUser);
+  }, []);
+
   const value = useMemo(
     () => ({
       user,
@@ -77,8 +82,9 @@ export const AuthProvider = ({ children }) => {
       initializing,
       login,
       logout,
+      updateUser,
     }),
-    [user, token, initializing, login, logout]
+    [user, token, initializing, login, logout, updateUser]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

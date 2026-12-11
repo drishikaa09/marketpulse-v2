@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const { Activity, ACTIVITY_EVENT_TYPES } = require('../models/Activity');
 const { Company } = require('../models/Company');
+const activityService = require('../services/activityService');
 
 const EVENT_POINTS = Object.freeze({
   homepage_visit: 5,
@@ -114,59 +115,8 @@ const recordActivity = async (req, res) => {
   if (validationMessage) {
     return sendValidationError(res, validationMessage);
   }
-
-  const eventId = body.eventId.trim();
-  const duplicate = await Activity.findOne({ eventId });
-  if (duplicate) {
-    return createDuplicateResponse(res);
-  }
-
-  const company = await Company.findById(body.companyId);
-  if (!company) {
-    return res.status(404).json({ success: false, message: 'Company not found' });
-  }
-  if (company.isArchived) {
-    return sendValidationError(res, 'Archived companies cannot receive activities');
-  }
-
-  const occurredAt = body.occurredAt === undefined ? new Date() : new Date(body.occurredAt);
-  let points = EVENT_POINTS[body.eventType];
-  if (body.eventType === 'repeated_visit') {
-    const { start, end } = getUtcDayBounds(occurredAt);
-    const earlierVisit = await Activity.findOne({
-      companyId: company._id,
-      eventType: 'repeated_visit',
-      occurredAt: { $gte: start, $lt: end },
-    });
-    if (earlierVisit) {
-      points = 0;
-    }
-  }
-
-  const activity = new Activity({
-    companyId: company._id,
-    eventId,
-    eventType: body.eventType,
-    page: body.page,
-    sessionId: body.sessionId,
-    metadata: body.metadata,
-    occurredAt,
-    points,
-  });
-
-  try {
-    await activity.save();
-  } catch (error) {
-    if (error.code === 11000) {
-      const eventWithSameId = await Activity.findOne({ eventId });
-      if (eventWithSameId) {
-        return createDuplicateResponse(res);
-      }
-    }
-    throw error;
-  }
-
-  await recomputeCompanyIntent(company);
+  const { duplicate, activity } = await activityService.recordActivity(body);
+  if (duplicate) return createDuplicateResponse(res);
   return res.status(201).json({
     success: true,
     duplicate: false,
@@ -309,7 +259,7 @@ const getCompanyIntent = async (req, res) => {
 };
 
 module.exports = {
-  EVENT_POINTS,
+  EVENT_POINTS: activityService.EVENT_POINTS,
   recordActivity,
   listActivities,
   getCompanyIntent,

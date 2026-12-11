@@ -7,6 +7,7 @@ import {
   canAccessLeads,
   formatRoleLabel,
 } from '../utils/roles';
+import { Link } from 'react-router-dom';
 import { Badge, Button } from './ui';
 
 const Layout = () => {
@@ -19,6 +20,7 @@ const Layout = () => {
     canAccessCompanies(user?.role) && { to: '/companies', label: 'Companies' },
     canAccessContacts(user?.role) && { to: '/contacts', label: 'Contacts' },
     canAccessLeads(user?.role) && { to: '/leads', label: 'Leads' },
+    user?.role === 'admin' && { to: '/users', label: 'Users' },
   ].filter(Boolean);
 
   const handleLogout = () => {
@@ -108,9 +110,12 @@ const Layout = () => {
 
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-2 text-right">
-              <span className="text-sm font-medium text-slate-800">
+              <Link
+                to="/profile"
+                className="text-sm font-medium text-slate-800 hover:text-indigo-700 hover:underline"
+              >
                 {user?.name}
-              </span>
+              </Link>
               <Badge variant="indigo">{formatRoleLabel(user?.role)}</Badge>
             </div>
             <Button variant="secondary" size="sm" onClick={handleLogout}>
