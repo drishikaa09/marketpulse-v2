@@ -1,0 +1,47 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import Layout from './components/Layout';
+import ProtectedRoute from './components/ProtectedRoute';
+import { AuthProvider } from './context/AuthProvider';
+import CompaniesPage from './pages/CompaniesPage';
+import ContactsPage from './pages/ContactsPage';
+import LeadsPage from './pages/LeadsPage';
+import LoginPage from './pages/LoginPage';
+import { ROLES } from './utils/roles';
+
+const LEAD_ROLES = ['admin', 'sales_manager', 'sales_representative'];
+
+function App() {
+  return (
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+
+          <Route
+            element={
+              <ProtectedRoute allowedRoles={ROLES}>
+                <Layout />
+              </ProtectedRoute>
+            }
+          >
+            <Route path="/companies" element={<CompaniesPage />} />
+            <Route path="/contacts" element={<ContactsPage />} />
+            <Route
+              path="/leads"
+              element={
+                <ProtectedRoute allowedRoles={LEAD_ROLES}>
+                  <LeadsPage />
+                </ProtectedRoute>
+              }
+            />
+          </Route>
+
+          <Route path="/" element={<Navigate to="/companies" replace />} />
+          <Route path="*" element={<Navigate to="/companies" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
+  );
+}
+
+export default App;

@@ -139,7 +139,7 @@ Implementation decisions already made:
 | 3 — Activities and intent scoring | Implemented; 14 backend tests passing |
 | 4 — Contacts and leads | Implemented; 6 audit checks passing |
 | 5 — Dashboard analytics | Pending |
-| 6A — Frontend foundation and authentication | Pending |
+| 6A — Frontend foundation and authentication | Implemented with layout and Companies page (Segment 5A); lint and build passing |
 | 6B — Company management frontend | Pending |
 | 6C — Activity and intent frontend | Pending |
 | 6D — Contacts, leads and dashboard frontend | Pending |

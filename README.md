@@ -63,7 +63,7 @@ This is an educational implementation of the core ideas behind account-based mar
 | 3 - Activities and intent scoring | Implemented; 14 backend tests passing |
 | 4 - Contacts and leads | Implemented; 6 audit checks passing |
 | 5 - Dashboard analytics | Pending |
-| 6 - Frontend | Pending |
+| 6 - Frontend | Segment 5A (foundation, auth, layout, companies page) implemented; lint and build passing (browser/live verification pending) |
 | 7 - Docker, CI/CD and deployment | Pending |
 | Campaigns, tasks, notifications, Socket.IO, AI extensions | Deferred until after the core freeze |
 
@@ -77,7 +77,7 @@ For the detailed segment table and design decisions, see [`docs/project.md`](doc
 
 | Layer | Technology |
 |---|---|
-| Frontend (planned) | React, JavaScript, React Router, Tailwind CSS or Bootstrap, Recharts or Chart.js (final choices to be confirmed) |
+| Frontend | React, JavaScript, Vite, React Router, Tailwind CSS, Axios (charts planned) |
 | Backend | Node.js, Express.js, REST APIs |
 | Database | MongoDB Atlas, Mongoose |
 | Authentication | JWT, bcrypt |
@@ -104,7 +104,19 @@ backend/
 └── server.js      # server entry point
 ```
 
-Frontend structure will be documented once the frontend exists.
+### Frontend structure
+
+```
+frontend/
+├── .env.example   # optional VITE_API_BASE_URL override
+├── vite.config.js # Vite + Tailwind CSS + /api dev proxy to http://localhost:5000
+└── src/
+    ├── api/       # Axios client, auth and company API modules
+    ├── components/# Layout, ProtectedRoute, and reusable UI primitives
+    ├── context/   # AuthContext and AuthProvider
+    ├── pages/     # LoginPage, CompaniesPage, ContactsPage, LeadsPage
+    └── utils/     # localStorage auth helpers and role guards
+```
 
 ### Principles
 
@@ -157,6 +169,8 @@ cp .env.example .env
 | `ADMIN_PASSWORD` | Password used by `npm run seed:admin` when no admin exists |
 | `TRACKING_KEY` | Shared secret required by the activity tracking endpoint |
 
+| `VITE_API_BASE_URL` | Optional frontend override for API base URL (defaults to `/api` via Vite proxy) |
+
 Live Segment 4 check inputs (set only when running `npm run live:segment4`): `BASE_URL`, `REP_A_TOKEN`, `REP_B_TOKEN`, `REP_B_USER_ID`, `ADMIN_TOKEN`, `MANAGER_TOKEN`, `MARKETING_TOKEN`, `REP_A_COMPANY_ID`, `REP_B_COMPANY_ID`, `REP_A_LEAD_ID`, `REP_B_LEAD_ID`. These values are supplied by the caller and are never committed.
 
 **Never commit `.env`.** Only `.env.example`, with placeholder values, belongs in Git.
@@ -171,6 +185,11 @@ To create the initial admin account, configure `ADMIN_EMAIL` and `ADMIN_PASSWORD
 # from the backend folder
 npm run dev     # development (nodemon server.js)
 npm start       # production (node server.js)
+
+# from the frontend folder
+npm run dev     # development server (proxies /api to http://localhost:5000)
+npm run lint    # run oxlint
+npm run build   # production build
 ```
 
 ---
