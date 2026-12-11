@@ -7,6 +7,8 @@
     "dev": "nodemon server.js",
     "start": "node server.js",
     "seed:admin": "node scripts/seedAdmin.js",
+    "live:segment4": "node scripts/liveSegment4Check.js",
+    "live:segment4:setup": "node scripts/setupLiveSegment4.js",
     "test": "node --test"
   },
   "keywords": [],

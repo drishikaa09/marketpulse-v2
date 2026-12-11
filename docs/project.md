@@ -137,7 +137,7 @@ Implementation decisions already made:
 | 1B — User management and profile | Implemented; 8 backend tests passing |
 | 2 — Company management | Implemented; 4 automated checks passing |
 | 3 — Activities and intent scoring | Implemented; 14 backend tests passing |
-| 4 — Contacts and leads | Implemented; 5 Segment 4 checks passing (19 backend tests total) |
+| 4 — Contacts and leads | Implemented; 6 audit checks passing |
 | 5 — Dashboard analytics | Pending |
 | 6A — Frontend foundation and authentication | Pending |
 | 6B — Company management frontend | Pending |
@@ -150,6 +150,25 @@ Implementation decisions already made:
 | Post-drive — Tasks and notifications | Deferred |
 | Post-drive — Socket.IO | Deferred |
 | Post-drive — AI extensions | Deferred |
+
+## Segment 4
+
+| Method | Path | Who can call |
+|---|---|---|
+| GET | `/api/contacts` | Admin, sales_manager, sales_representative, marketing_manager |
+| POST | `/api/contacts` | Admin, sales_manager, sales_representative |
+| GET | `/api/leads` | Admin, sales_manager, sales_representative |
+| POST | `/api/leads` | Admin, sales_manager, sales_representative |
+| PUT | `/api/leads/:id` | Admin, sales_manager, assigned sales_representative |
+| PUT | `/api/leads/:id/status` | Admin, sales_manager, assigned sales_representative |
+| POST | `/api/leads/:id/notes` | Admin, sales_manager, assigned sales_representative |
+
+- Reps can access only companies assigned to `Company.assignedTo` and only their assigned leads.
+- Reps cannot create leads/contacts for unassigned companies or change lead owner, creator, or company.
+- Admin and sales_manager can access all contacts and leads.
+- Marketing_manager may list contacts but cannot create contacts or access leads.
+- Lead statuses: `new` (default), `contacted`, `qualified`, `converted`, `lost`.
+- Run `cd backend && npm run live:segment4:setup`, paste its PowerShell variables, then run `npm run live:segment4`.
 
 ## 10. Working Rules
 - Understand before implementing.

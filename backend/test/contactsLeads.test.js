@@ -547,6 +547,66 @@ test('assigned representatives update status and add authored notes; managers ca
     ).status,
     400
   );
+  assert.equal(
+    (
+      await request(`${api.urls.leads}/${lead.id}`, {
+        method: 'PUT',
+        token: api.tokens[rep.email],
+        body: { companyId: company.id },
+      })
+    ).status,
+    400
+  );
+  assert.equal(
+    (
+      await request(`${api.urls.leads}/${lead.id}`, {
+        method: 'PUT',
+        token: api.tokens[rep.email],
+        body: { assignedTo: otherRep.id },
+      })
+    ).status,
+    400
+  );
+  assert.equal(
+    (
+      await request(`${api.urls.leads}/${lead.id}`, {
+        method: 'PUT',
+        token: api.tokens[admin.email],
+        body: { createdBy: otherRep.id },
+      })
+    ).status,
+    400
+  );
+  assert.equal(
+    (
+      await request(`${api.urls.leads}/65f000000000000000000001`, {
+        method: 'PUT',
+        token: api.tokens[admin.email],
+        body: { value: 10 },
+      })
+    ).status,
+    404
+  );
+  assert.equal(
+    (
+      await request(`${api.urls.leads}/65f000000000000000000001/status`, {
+        method: 'PUT',
+        token: api.tokens[admin.email],
+        body: { status: 'lost' },
+      })
+    ).status,
+    404
+  );
+  assert.equal(
+    (
+      await request(`${api.urls.leads}/65f000000000000000000001/notes`, {
+        method: 'POST',
+        token: api.tokens[admin.email],
+        body: { text: 'unknown lead' },
+      })
+    ).status,
+    404
+  );
 });
 
 test('company assignment writes accept only active sales representatives', async (t) => {

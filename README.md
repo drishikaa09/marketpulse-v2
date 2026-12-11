@@ -61,7 +61,7 @@ This is an educational implementation of the core ideas behind account-based mar
 | 1B - User management and profile | Implemented; 8 backend tests passing |
 | 2 - Company management | Implemented; 4 automated checks passing |
 | 3 - Activities and intent scoring | Implemented; 14 backend tests passing |
-| 4 - Contacts and leads | Implemented; 5 Segment 4 checks passing (19 backend tests total) |
+| 4 - Contacts and leads | Implemented; 6 audit checks passing |
 | 5 - Dashboard analytics | Pending |
 | 6 - Frontend | Pending |
 | 7 - Docker, CI/CD and deployment | Pending |
@@ -156,6 +156,8 @@ cp .env.example .env
 | `ADMIN_EMAIL` | Email used by `npm run seed:admin` when no admin exists |
 | `ADMIN_PASSWORD` | Password used by `npm run seed:admin` when no admin exists |
 | `TRACKING_KEY` | Shared secret required by the activity tracking endpoint |
+
+Live Segment 4 check inputs (set only when running `npm run live:segment4`): `BASE_URL`, `REP_A_TOKEN`, `REP_B_TOKEN`, `REP_B_USER_ID`, `ADMIN_TOKEN`, `MANAGER_TOKEN`, `MARKETING_TOKEN`, `REP_A_COMPANY_ID`, `REP_B_COMPANY_ID`, `REP_A_LEAD_ID`, `REP_B_LEAD_ID`. These values are supplied by the caller and are never committed.
 
 **Never commit `.env`.** Only `.env.example`, with placeholder values, belongs in Git.
 
@@ -272,6 +274,7 @@ Sales representatives can list and create contacts only for companies assigned t
 | POST | `/api/leads/:id/notes` | Append a note attributed to the authenticated user | Admin, Sales Manager, assigned Sales Representative | 201, 400, 401, 403, 404 |
 
 Lead statuses are `new` (default), `contacted`, `qualified`, `converted`, and `lost`. Sales representatives may only view and manage their assigned leads; they are automatically assigned leads they create and cannot change ownership. Admins and Sales Managers may assign leads to active Sales Representatives. Lead `createdBy` and note authors are derived from the authenticated user.
+Lead updates cannot change `companyId`, `assignedTo`, or `createdBy`; changing a lead's company or owner is not supported.
 
 ---
 
@@ -335,6 +338,8 @@ Intent is calculated on the backend from recorded activities. The score is recom
 ## Testing
 
 - Run backend authentication, user-management, company, activity, contacts, and leads checks from `backend/` with `npm test` (`node --test`).
+- Run the live Segment 4 HTTP check from `backend/` with `npm run live:segment4` after setting the live-check inputs listed above.
+- Create the live Segment 4 fixtures and print the PowerShell variables with `npm run live:segment4:setup`, then run `npm run live:segment4`.
 - Starting the API with `npm start` requires valid `MONGO_URI` and `JWT_SECRET` values in `backend/.env`.
 - Postman collection: `VERIFY: path once exported`.
 

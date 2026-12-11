@@ -184,12 +184,10 @@ const updateLead = async (id, body, user) => {
     throw createHttpError(400, 'A valid lead ID is required');
   }
   const allowedFields = [
-    'companyId',
     'contactId',
     'status',
     'value',
     'followUpDate',
-    'assignedTo',
   ];
   validateLeadFields(body, allowedFields);
   const lead = await Lead.findById(id);
@@ -197,18 +195,8 @@ const updateLead = async (id, body, user) => {
     throw createHttpError(404, 'Lead not found');
   }
   assertLeadAccess(lead, user);
-  if (
-    user.role === 'sales_representative' &&
-    Object.prototype.hasOwnProperty.call(body, 'assignedTo')
-  ) {
-    throw createHttpError(400, 'Sales representatives cannot change lead ownership');
-  }
 
-  const companyId = body.companyId === undefined ? String(lead.companyId) : body.companyId;
-  const company = await getCompany(companyId);
-  if (user.role === 'sales_representative') {
-    assertAssignedCompany(company, user);
-  }
+  const company = await getCompany(String(lead.companyId));
   const hasContactId = Object.prototype.hasOwnProperty.call(body, 'contactId');
   const nextContactId = hasContactId ? body.contactId : lead.contactId;
   if (nextContactId !== undefined && nextContactId !== null) {
@@ -220,17 +208,12 @@ const updateLead = async (id, body, user) => {
   if (body.followUpDate !== undefined) {
     lead.followUpDate = validateFollowUpDate(body.followUpDate);
   }
-  if (Object.prototype.hasOwnProperty.call(body, 'companyId')) lead.companyId = company._id;
   if (hasContactId) {
     lead.contactId =
       nextContactId === null ? null : await getContact(company._id, String(nextContactId));
   }
   if (body.status !== undefined) lead.status = body.status;
   if (body.value !== undefined) lead.value = body.value;
-  if (Object.prototype.hasOwnProperty.call(body, 'assignedTo')) {
-    lead.assignedTo =
-      body.assignedTo === null ? null : await getAssignedUser(body.assignedTo);
-  }
 
   return lead.save();
 };
