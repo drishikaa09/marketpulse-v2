@@ -5,6 +5,8 @@ const authRoutes = require('./routes/authRoutes');
 const userRoutes = require('./routes/userRoutes');
 const companyRoutes = require('./routes/companyRoutes');
 const activityRoutes = require('./routes/activityRoutes');
+const contactRoutes = require('./routes/contactRoutes');
+const leadRoutes = require('./routes/leadRoutes');
 const { notFound, errorHandler } = require('./middleware/errorMiddleware');
 
 const app = express();
@@ -17,6 +19,8 @@ app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/companies', companyRoutes);
 app.use('/api/activities', activityRoutes);
+app.use('/api/contacts', contactRoutes);
+app.use('/api/leads', leadRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

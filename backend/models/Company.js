@@ -68,6 +68,11 @@ const companySchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    assignedTo: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      index: true,
+    },
   },
   {
     timestamps: true,

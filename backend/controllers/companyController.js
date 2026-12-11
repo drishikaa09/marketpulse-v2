@@ -12,6 +12,7 @@ const COMPANY_RESPONSE_FIELDS = [
   'status',
   'intentScore',
   'isArchived',
+  'assignedTo',
   'createdAt',
   'updatedAt',
 ];
@@ -20,7 +21,11 @@ const serializeCompany = (company) =>
   Object.fromEntries(
     COMPANY_RESPONSE_FIELDS.map((field) => [
       field,
-      field === 'id' ? company.id : company[field],
+      field === 'id'
+        ? company.id
+        : field === 'assignedTo' && company.assignedTo
+          ? String(company.assignedTo)
+          : company[field],
     ])
   );
 

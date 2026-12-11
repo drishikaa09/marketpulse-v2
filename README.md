@@ -61,7 +61,7 @@ This is an educational implementation of the core ideas behind account-based mar
 | 1B - User management and profile | Implemented; 8 backend tests passing |
 | 2 - Company management | Implemented; 4 automated checks passing |
 | 3 - Activities and intent scoring | Implemented; 14 backend tests passing |
-| 4 - Contacts and leads | Pending |
+| 4 - Contacts and leads | Implemented; 5 Segment 4 checks passing (19 backend tests total) |
 | 5 - Dashboard analytics | Pending |
 | 6 - Frontend | Pending |
 | 7 - Docker, CI/CD and deployment | Pending |
@@ -190,7 +190,7 @@ Role checks are enforced in backend middleware.
 
 All protected endpoints require a valid JWT in the `Authorization: Bearer <token>` header.
 
-`VERIFY: confirm each path, method and permitted roles against the route files. Only list endpoints that are implemented and tested.`
+Endpoint access and validation below are covered by automated backend tests.
 
 ### Health
 
@@ -238,7 +238,7 @@ Admins cannot demote or deactivate themselves or the last active admin. Password
 | Method | Endpoint | Description | Access | Status codes |
 |---|---|---|---|---|
 | GET | `/api/companies` | List companies with pagination, search, filters, sorting, and archive control | Any authenticated user | 200, 400, 401 |
-| POST | `/api/companies` | Create a company (`size` derived from `employeeCount`) | Admin, Sales Manager | 201, 400, 401, 403, 409 |
+| POST | `/api/companies` | Create a company (`size` derived from `employeeCount`) | Admin, Sales Manager | 201, 400, 401, 403, 404, 409 |
 | GET | `/api/companies/:id` | Get one company by ID | Any authenticated user | 200, 400, 401, 404 |
 | PUT | `/api/companies/:id` | Update allowed company fields (`size` recomputed when `employeeCount` changes) | Admin, Sales Manager | 200, 400, 401, 403, 404, 409 |
 | DELETE | `/api/companies/:id` | Archive a company (`isArchived: true`; no hard delete) | Admin | 200, 400, 401, 403, 404 |
@@ -250,15 +250,34 @@ Admins cannot demote or deactivate themselves or the last active admin. Password
 - `sortBy` (`name`, `intentScore`, `annualRevenue`, `createdAt`; default `createdAt`) and `order` (`asc`, `desc`; default `desc`).
 - `includeArchived`: set to `true` to include archived companies (excluded by default).
 
-Allowed write fields are `name` (required on create), `website` (lowercased, unique when present), `industry`, `location`, `employeeCount` (integer >= 0), `annualRevenue` (number >= 0), and `status` (`prospect`, `customer`, `inactive`; default `prospect`). Clients cannot set `size`, `intentScore`, or `isArchived` directly.
+Allowed write fields are `name` (required on create), `website` (lowercased, unique when present), `industry`, `location`, `employeeCount` (integer >= 0), `annualRevenue` (number >= 0), `status` (`prospect`, `customer`, `inactive`; default `prospect`), and optional `assignedTo` (an active `sales_representative` user ID, or `null` to unassign). Clients cannot set `size`, `intentScore`, or `isArchived` directly.
 
-Additional sections for contacts, leads, and analytics will be added after those segments are built and verified.
+### Contacts
+
+| Method | Endpoint | Description | Access | Status codes |
+|---|---|---|---|---|
+| GET | `/api/contacts` | List contacts; optionally filter by `companyId` | Any authenticated user | 200, 400, 401, 403 |
+| POST | `/api/contacts` | Create a contact for an existing company | Admin, Sales Manager, Sales Representative | 201, 400, 401, 403, 404 |
+
+Sales representatives can list and create contacts only for companies assigned to them. Contact fields are `firstName`, `lastName`, `email`, optional `phone` and `designation`, and required `companyId`.
+
+### Leads
+
+| Method | Endpoint | Description | Access | Status codes |
+|---|---|---|---|---|
+| GET | `/api/leads` | List leads; filters: `companyId`, `status`, `assignedTo` | Admin, Sales Manager, Sales Representative | 200, 400, 401, 403 |
+| POST | `/api/leads` | Create a lead for an existing company and optional same-company contact | Admin, Sales Manager, Sales Representative | 201, 400, 401, 403, 404 |
+| PUT | `/api/leads/:id` | Update lead company, contact, status, value, follow-up date, or assignment | Admin, Sales Manager, assigned Sales Representative | 200, 400, 401, 403, 404 |
+| PUT | `/api/leads/:id/status` | Update lead status | Admin, Sales Manager, assigned Sales Representative | 200, 400, 401, 403, 404 |
+| POST | `/api/leads/:id/notes` | Append a note attributed to the authenticated user | Admin, Sales Manager, assigned Sales Representative | 201, 400, 401, 403, 404 |
+
+Lead statuses are `new` (default), `contacted`, `qualified`, `converted`, and `lost`. Sales representatives may only view and manage their assigned leads; they are automatically assigned leads they create and cannot change ownership. Admins and Sales Managers may assign leads to active Sales Representatives. Lead `createdBy` and note authors are derived from the authenticated user.
 
 ---
 
 ## Database Overview
 
-The design defines nine collections. Only the first two or three are implemented so far; the Mongoose schemas in `backend/models` are the source of truth.
+The design defines nine collections. Users, Companies, Contacts, Leads, and Activities currently have Mongoose schemas; the remaining collections are planned.
 
 | Collection | Purpose |
 |---|---|
@@ -275,7 +294,8 @@ The design defines nine collections. Only the first two or three are implemented
 **Relationships**
 
 - One company has many contacts.
-- A lead references a company and may reference a contact.
+- A company may be assigned to one sales representative.
+- A lead references a company, may reference a contact, and may be assigned to a sales representative.
 - Activities belong to a company or visitor identity.
 - CampaignAccounts links campaigns and companies.
 - Notifications belong to users.
@@ -314,11 +334,11 @@ Intent is calculated on the backend from recorded activities. The score is recom
 
 ## Testing
 
-- Run backend authentication, user-management, company, and activity checks from `backend/` with `npm test` (`node --test`).
+- Run backend authentication, user-management, company, activity, contacts, and leads checks from `backend/` with `npm test` (`node --test`).
 - Starting the API with `npm start` requires valid `MONGO_URI` and `JWT_SECRET` values in `backend/.env`.
 - Postman collection: `VERIFY: path once exported`.
 
-Automated checks (`npm test`, 14 tests) cover authentication, role permissions, user endpoint validation and access control, company CRUD, derived size calculation, mass-assignment rejection, duplicate email/website conflicts, archiving, search/filtering/sorting/pagination, activity tracking-key validation, event deduplication (including unique-index races), scoring and UTC repeated visits, intent breakdown, self-service profile/password changes, admin restrictions, and an existing token rejected after account deactivation. Endpoint tests stub database operations; persistence against a live MongoDB instance is not covered.
+Automated checks (`npm test`, 19 tests) cover authentication, role permissions, user endpoint validation and access control, company CRUD and representative assignment, contact validation and company scoping, lead lifecycle/ownership/notes, activity tracking-key validation, event deduplication (including unique-index races), scoring and UTC repeated visits, intent breakdown, self-service profile/password changes, admin restrictions, and an existing token rejected after account deactivation. Endpoint tests stub database operations; persistence against a live MongoDB instance is not covered.
 
 ---
 

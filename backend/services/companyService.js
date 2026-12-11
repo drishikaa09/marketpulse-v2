@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const { Company, COMPANY_SIZES, COMPANY_STATUSES } = require('../models/Company');
+const { User } = require('../models/User');
 
 const ALLOWED_MUTATION_FIELDS = Object.freeze([
   'name',
@@ -9,6 +10,7 @@ const ALLOWED_MUTATION_FIELDS = Object.freeze([
   'employeeCount',
   'annualRevenue',
   'status',
+  'assignedTo',
 ]);
 const ALLOWED_SORT_FIELDS = Object.freeze([
   'name',
@@ -157,7 +159,29 @@ const validateCompanyPayload = (body, { isCreate }) => {
     normalized.status = body.status;
   }
 
+  if (Object.prototype.hasOwnProperty.call(body, 'assignedTo')) {
+    if (body.assignedTo !== null && !isValidObjectId(body.assignedTo)) {
+      throw createHttpError(400, 'assignedTo must be a valid user ID or null');
+    }
+    normalized.assignedTo = body.assignedTo;
+  }
+
   return normalized;
+};
+
+const validateCompanyAssignee = async (data) => {
+  if (!Object.prototype.hasOwnProperty.call(data, 'assignedTo') || data.assignedTo === null) {
+    return;
+  }
+
+  const user = await User.findById(data.assignedTo);
+  if (!user) {
+    throw createHttpError(404, 'Assigned user not found');
+  }
+  if (user.role !== 'sales_representative' || !user.isActive) {
+    throw createHttpError(400, 'Company must be assigned to an active sales representative');
+  }
+  data.assignedTo = user._id;
 };
 
 const saveCompany = async (company) => {
@@ -296,6 +320,7 @@ const getCompanyById = async (id) => {
 
 const createCompany = async (body) => {
   const data = validateCompanyPayload(body, { isCreate: true });
+  await validateCompanyAssignee(data);
   const size = deriveCompanySize(data.employeeCount);
 
   const company = new Company({
@@ -312,6 +337,7 @@ const updateCompany = async (id, body) => {
   }
 
   const updates = validateCompanyPayload(body, { isCreate: false });
+  await validateCompanyAssignee(updates);
   const company = await Company.findById(id);
   if (!company) {
     throw createHttpError(404, 'Company not found');

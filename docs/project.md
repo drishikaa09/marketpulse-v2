@@ -66,9 +66,9 @@ The specification defines nine collections.
 | Collection | Purpose and key information |
 |---|---|
 | Users | User identity, email, hashed password, role and profile. |
-| Companies | Name, website, industry, location, employeeCount, revenue, size, status and intentScore. |
-| Contacts | First name, last name, email, phone, designation and company reference. |
-| Leads | Company reference, contact reference, assigned representative, status, notes and follow-up information. |
+| Companies | Name, website, industry, location, employeeCount, revenue, size, status, intentScore and optional assigned sales representative. |
+| Contacts | First name, last name, email, phone, designation and required company reference. |
+| Leads | Company reference, optional contact reference, assigned representative, creator, status, value, notes and follow-up date. |
 | Activities | Company/visitor reference, event type, page, timestamp, sessionId, eventId and metadata. |
 | Campaigns | Name, description, target criteria, dates, status and creator reference. |
 | CampaignAccounts | Campaign reference and associated company references. |
@@ -79,7 +79,8 @@ Use existing Mongoose schemas as the source of truth for implemented fields. Ver
 
 Relationships:
 - One company can have multiple contacts.
-- Leads reference companies and may reference contacts.
+- A company may be assigned to one active sales representative.
+- Leads reference companies and may reference contacts; lead assignment and creation are tied to authenticated users.
 - Activities are associated with companies or visitor identities.
 - CampaignAccounts connects campaigns and companies.
 - Tasks can reference users, companies or leads.
@@ -122,6 +123,8 @@ Implementation decisions already made:
 | Daily repeated-visit bonus | Avoid repeatedly rewarding the same daily behaviour. |
 | eventId deduplication | Prevent duplicate event processing. |
 | Employee-count-derived size | Avoid inconsistent manually entered classifications. |
+| Company assignment uses `Company.assignedTo` | Scope representative contact access and validate representative lead creation. |
+| Lead statuses are `new`, `contacted`, `qualified`, `converted`, and `lost` (default `new`) | Adopted as the initial lifecycle because no lead status values were previously specified. |
 | Campaigns, tasks, Socket.IO and AI extensions deferred | Protect the pre-drive core deadline. |
 | Minimal agent prompts | Preserve limited Antigravity usage. |
 
@@ -134,7 +137,7 @@ Implementation decisions already made:
 | 1B — User management and profile | Implemented; 8 backend tests passing |
 | 2 — Company management | Implemented; 4 automated checks passing |
 | 3 — Activities and intent scoring | Implemented; 14 backend tests passing |
-| 4 — Contacts and leads | Pending |
+| 4 — Contacts and leads | Implemented; 5 Segment 4 checks passing (19 backend tests total) |
 | 5 — Dashboard analytics | Pending |
 | 6A — Frontend foundation and authentication | Pending |
 | 6B — Company management frontend | Pending |
