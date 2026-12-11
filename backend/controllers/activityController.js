@@ -193,6 +193,7 @@ const listActivities = async (req, res) => {
   }
 
   const filter = {};
+  let requestedCompanyId;
   if (req.query.companyId !== undefined) {
     if (
       typeof req.query.companyId !== 'string' ||
@@ -200,7 +201,22 @@ const listActivities = async (req, res) => {
     ) {
       return sendValidationError(res, 'A valid companyId is required');
     }
-    filter.companyId = new mongoose.Types.ObjectId(req.query.companyId);
+    requestedCompanyId = req.query.companyId;
+    filter.companyId = new mongoose.Types.ObjectId(requestedCompanyId);
+  }
+  if (req.user.role === 'sales_representative') {
+    const assignedCompanies = await Company.find({ assignedTo: req.user._id }).select('_id');
+    const assignedIds = assignedCompanies.map((company) => String(company._id));
+    if (requestedCompanyId) {
+      if (!assignedIds.includes(requestedCompanyId)) {
+        return res.status(403).json({
+          success: false,
+          message: 'Company is not assigned to this sales representative',
+        });
+      }
+    } else {
+      filter.companyId = { $in: assignedCompanies.map((company) => company._id) };
+    }
   }
   if (req.query.eventType !== undefined) {
     if (
@@ -250,6 +266,15 @@ const getCompanyIntent = async (req, res) => {
   const company = await Company.findById(req.params.id);
   if (!company) {
     return res.status(404).json({ success: false, message: 'Company not found' });
+  }
+  if (
+    req.user.role === 'sales_representative' &&
+    (!company.assignedTo || String(company.assignedTo) !== String(req.user._id))
+  ) {
+    return res.status(403).json({
+      success: false,
+      message: 'Company is not assigned to this sales representative',
+    });
   }
 
   const groups = await Activity.aggregate([

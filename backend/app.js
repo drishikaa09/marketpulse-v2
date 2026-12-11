@@ -10,9 +10,32 @@ const leadRoutes = require('./routes/leadRoutes');
 const analyticsRoutes = require('./routes/analyticsRoutes');
 const { notFound, errorHandler } = require('./middleware/errorMiddleware');
 
+const DEFAULT_CORS_ORIGINS = ['http://localhost:5173'];
+
+const getAllowedOrigins = () => {
+  const raw = process.env.CORS_ORIGINS;
+  if (typeof raw !== 'string' || !raw.trim()) {
+    return DEFAULT_CORS_ORIGINS;
+  }
+  const origins = raw
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  return origins.length > 0 ? origins : DEFAULT_CORS_ORIGINS;
+};
+
 const app = express();
 
-app.use(cors());
+app.use(
+  cors({
+    origin(requestOrigin, callback) {
+      if (!requestOrigin) {
+        return callback(null, true);
+      }
+      return callback(null, getAllowedOrigins().includes(requestOrigin));
+    },
+  })
+);
 app.use(express.json());
 
 app.use('/api/health', healthRoutes);

@@ -124,7 +124,7 @@ Implementation decisions already made:
 | eventId deduplication | Prevent duplicate event processing. |
 | Employee-count-derived size | Avoid inconsistent manually entered classifications. |
 | Company assignment uses `Company.assignedTo` | Scope representative contact access and validate representative lead creation. |
-| Lead statuses are `new`, `contacted`, `qualified`, `converted`, and `lost` (default `new`) | Adopted as the initial lifecycle because no lead status values were previously specified. |
+| Lead statuses are `new`, `contacted`, `qualified`, `proposal`, `negotiation`, `converted`, and `lost` (default `new`) | Adopted lifecycle stages (expanded from 5 to 7 in Segment 7A). |
 | Campaigns, tasks, Socket.IO and AI extensions deferred | Protect the pre-drive core deadline. |
 | Minimal agent prompts | Preserve limited Antigravity usage. |
 
@@ -167,7 +167,7 @@ Implementation decisions already made:
 - Reps cannot create leads/contacts for unassigned companies or change lead owner, creator, or company.
 - Admin and sales_manager can access all contacts and leads.
 - Marketing_manager may list contacts but cannot create contacts or access leads.
-- Lead statuses: `new` (default), `contacted`, `qualified`, `converted`, `lost`.
+- Lead statuses: `new` (default), `contacted`, `qualified`, `proposal`, `negotiation`, `converted`, `lost`.
 - Run `cd backend && npm run live:segment4:setup`, paste its PowerShell variables, then run `npm run live:segment4`.
 
 ## Analytics
@@ -181,8 +181,14 @@ Implementation decisions already made:
 - Marketing managers receive company, contact, industry, and high-intent data; lead metrics and lead charts are omitted.
 - `metrics` contains company, contact, lead, intent, pipeline, conversion, and campaign totals.
 - `charts` contains status, industry, monthly generation, high-intent company, sales-rep performance, and campaign performance arrays.
-- Lead status chart zero-fills the five statuses accepted by the Lead model.
+- Lead status chart zero-fills all seven statuses accepted by the Lead model.
 - Archived companies are excluded. Campaign analytics are zero/empty until campaigns exist.
+
+## Segment 7A (Backend Gaps)
+- Contacts: added `GET /api/contacts/:id`, `PUT /api/contacts/:id` (`firstName`, `lastName`, `email`, `phone`, `designation` only), `DELETE /api/contacts/:id` (`409` if referenced by a lead), and `search` query on `GET /api/contacts`; reps are scoped to assigned companies and `marketing_manager` is read-only.
+- Activities & intent: `GET /api/activities` and `GET /api/companies/:id/intent` enforce assigned-company scoping (`403`) for `sales_representative`.
+- Lead statuses: added `proposal` and `negotiation` (7 stages total).
+- CORS: `CORS_ORIGINS` env var (comma-separated, defaults to `http://localhost:5173`).
 
 ## 10. Working Rules
 - Understand before implementing.

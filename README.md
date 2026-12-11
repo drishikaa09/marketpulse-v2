@@ -168,6 +168,7 @@ cp .env.example .env
 | `ADMIN_EMAIL` | Email used by `npm run seed:admin` when no admin exists |
 | `ADMIN_PASSWORD` | Password used by `npm run seed:admin` when no admin exists |
 | `TRACKING_KEY` | Shared secret required by the activity tracking endpoint |
+| `CORS_ORIGINS` | Comma-separated allowed browser origins for CORS (defaults to `http://localhost:5173`) |
 
 | `VITE_API_BASE_URL` | Optional frontend override for API base URL (defaults to `/api` via Vite proxy) |
 
@@ -249,8 +250,8 @@ Admins cannot demote or deactivate themselves or the last active admin. Password
 | Method | Endpoint | Description | Access | Status codes |
 |---|---|---|---|---|
 | POST | `/api/activities` | Record an activity using `x-tracking-key` | Tracking key required; no JWT | 201, 200 duplicate, 400, 401, 404 |
-| GET | `/api/activities` | List activities with optional company/event filters and pagination | Any authenticated user | 200, 400, 401 |
-| GET | `/api/companies/:id/intent` | Get intent score, classification, and event-type breakdown | Any authenticated user | 200, 400, 401, 404 |
+| GET | `/api/activities` | List activities with optional company/event filters and pagination (reps scoped to assigned companies) | Any authenticated user (rep-scoped) | 200, 400, 401, 403 |
+| GET | `/api/companies/:id/intent` | Get intent score, classification, and event-type breakdown (reps scoped to assigned companies) | Any authenticated user (rep-scoped) | 200, 400, 401, 403, 404 |
 
 `GET /api/activities` defaults to page `1` and limit `10`; the maximum limit is `100`. Set `TRACKING_KEY` in `backend/.env`; never send activity `points` from a client. New events recompute the company's score from stored activity points and cap it at `100`. A company earns `repeated_visit` points only once per UTC calendar day; later same-day visits are stored with `0` points. Repeated event IDs return `200` with `duplicate: true`.
 
@@ -277,10 +278,13 @@ Allowed write fields are `name` (required on create), `website` (lowercased, uni
 
 | Method | Endpoint | Description | Access | Status codes |
 |---|---|---|---|---|
-| GET | `/api/contacts` | List contacts; optionally filter by `companyId` | Any authenticated user | 200, 400, 401, 403 |
+| GET | `/api/contacts` | List contacts; optionally filter by `companyId` and `search` (`firstName`, `lastName`, `email`) | Any authenticated user | 200, 400, 401, 403 |
+| GET | `/api/contacts/:id` | Get one contact by ID | Any authenticated user (rep-scoped) | 200, 400, 401, 403, 404 |
 | POST | `/api/contacts` | Create a contact for an existing company | Admin, Sales Manager, Sales Representative | 201, 400, 401, 403, 404 |
+| PUT | `/api/contacts/:id` | Update `firstName`, `lastName`, `email`, `phone`, or `designation` (`companyId` protected) | Admin, Sales Manager, Sales Representative (rep-scoped) | 200, 400, 401, 403, 404 |
+| DELETE | `/api/contacts/:id` | Delete a contact (`409` if referenced by a lead) | Admin, Sales Manager, Sales Representative (rep-scoped) | 200, 400, 401, 403, 404, 409 |
 
-Sales representatives can list and create contacts only for companies assigned to them. Contact fields are `firstName`, `lastName`, `email`, optional `phone` and `designation`, and required `companyId`.
+Sales representatives can list, view, create, edit, and delete contacts only for companies assigned to them. Marketing managers have read-only access to contacts. Contact fields are `firstName`, `lastName`, `email`, optional `phone` and `designation`, and required `companyId`.
 
 ### Leads
 
@@ -292,7 +296,7 @@ Sales representatives can list and create contacts only for companies assigned t
 | PUT | `/api/leads/:id/status` | Update lead status | Admin, Sales Manager, assigned Sales Representative | 200, 400, 401, 403, 404 |
 | POST | `/api/leads/:id/notes` | Append a note attributed to the authenticated user | Admin, Sales Manager, assigned Sales Representative | 201, 400, 401, 403, 404 |
 
-Lead statuses are `new` (default), `contacted`, `qualified`, `converted`, and `lost`. Sales representatives may only view and manage their assigned leads; they are automatically assigned leads they create and cannot change ownership. Admins and Sales Managers may assign leads to active Sales Representatives. Lead `createdBy` and note authors are derived from the authenticated user.
+Lead statuses are `new` (default), `contacted`, `qualified`, `proposal`, `negotiation`, `converted`, and `lost`. Sales representatives may only view and manage their assigned leads; they are automatically assigned leads they create and cannot change ownership. Admins and Sales Managers may assign leads to active Sales Representatives. Lead `createdBy` and note authors are derived from the authenticated user.
 Lead updates cannot change `companyId`, `assignedTo`, or `createdBy`; changing a lead's company or owner is not supported.
 
 ### Analytics
@@ -369,7 +373,7 @@ Intent is calculated on the backend from recorded activities. The score is recom
 - Starting the API with `npm start` requires valid `MONGO_URI` and `JWT_SECRET` values in `backend/.env`.
 - Postman collection: `VERIFY: path once exported`.
 
-Automated checks (`npm test`, 23 tests) cover authentication, role permissions, user endpoint validation and access control, company CRUD and representative assignment, contact validation and company scoping, lead lifecycle/ownership/notes, dashboard aggregation and role scoping, activity tracking-key validation, event deduplication (including unique-index races), scoring and UTC repeated visits, intent breakdown, self-service profile/password changes, admin restrictions, and an existing token rejected after account deactivation. Endpoint tests stub database operations; persistence against a live MongoDB instance is not covered.
+Automated checks (`npm test`, 26 tests) cover authentication, CORS origin checks, role permissions, user endpoint validation and access control, company CRUD and representative assignment, contact CRUD/search/lead-delete guards and company scoping, lead lifecycle/7-stage statuses/ownership/notes, dashboard aggregation and role scoping, activity tracking-key validation, event deduplication (including unique-index races), scoring and UTC repeated visits, intent breakdown and rep ownership checks, self-service profile/password changes, admin restrictions, and an existing token rejected after account deactivation. Endpoint tests stub database operations; persistence against a live MongoDB instance is not covered.
 
 ---
 

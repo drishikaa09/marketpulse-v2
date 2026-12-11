@@ -236,3 +236,47 @@ test('duplicate-key errors return conflict without exposing server error details
   assert.equal(internalResponse.statusCode, 500);
   assert.equal(internalResponse.body.message, 'Internal Server Error');
 });
+
+
+test('CORS allows configured origins and defaults to http://localhost:5173', async (t) => {
+  const originalCorsOrigins = process.env.CORS_ORIGINS;
+  delete process.env.CORS_ORIGINS;
+
+  const server = app.listen(0);
+  await new Promise((resolve, reject) => {
+    server.once('listening', resolve);
+    server.once('error', reject);
+  });
+  t.after(async () => {
+    if (originalCorsOrigins === undefined) {
+      delete process.env.CORS_ORIGINS;
+    } else {
+      process.env.CORS_ORIGINS = originalCorsOrigins;
+    }
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  const healthUrl = `http://127.0.0.1:${server.address().port}/api/health`;
+
+  const defaultAllowed = await fetch(healthUrl, {
+    headers: { origin: 'http://localhost:5173' },
+  });
+  assert.equal(defaultAllowed.headers.get('access-control-allow-origin'), 'http://localhost:5173');
+
+  const defaultBlocked = await fetch(healthUrl, {
+    headers: { origin: 'https://evil.example.com' },
+  });
+  assert.equal(defaultBlocked.headers.get('access-control-allow-origin'), null);
+
+  process.env.CORS_ORIGINS = 'https://app.example.com, https://admin.example.com';
+
+  const customAllowed = await fetch(healthUrl, {
+    headers: { origin: 'https://admin.example.com' },
+  });
+  assert.equal(customAllowed.headers.get('access-control-allow-origin'), 'https://admin.example.com');
+
+  const customBlocked = await fetch(healthUrl, {
+    headers: { origin: 'http://localhost:5173' },
+  });
+  assert.equal(customBlocked.headers.get('access-control-allow-origin'), null);
+});

@@ -31,7 +31,13 @@ const makeCompany = ({ name, assignedTo }) => {
 
 const matches = (document, filter) =>
   Object.entries(filter).every(([field, expected]) => {
+    if (field === '$or' && Array.isArray(expected)) {
+      return expected.some((clause) => matches(document, clause));
+    }
     const actual = document[field];
+    if (expected instanceof RegExp) {
+      return typeof actual === 'string' && expected.test(actual);
+    }
     if (expected && expected.$in) {
       return expected.$in.some((value) => String(value) === String(actual));
     }
@@ -47,7 +53,9 @@ const startApi = async (t, { users, companies = [] }) => {
     contactFindById: Contact.findById,
     contactFind: Contact.find,
     contactSave: Contact.prototype.save,
+    contactDeleteOne: Contact.prototype.deleteOne,
     leadFindById: Lead.findById,
+    leadFindOne: Lead.findOne,
     leadFind: Lead.find,
     leadSave: Lead.prototype.save,
   };
@@ -112,8 +120,14 @@ const startApi = async (t, { users, companies = [] }) => {
     contactMap.set(this.id, this);
     return this;
   };
+  Contact.prototype.deleteOne = async function deleteOne() {
+    contactMap.delete(this.id);
+    return { deletedCount: 1 };
+  };
 
   Lead.findById = async (id) => leadMap.get(String(id)) || null;
+  Lead.findOne = async (filter = {}) =>
+    [...leadMap.values()].find((lead) => matches(lead, filter)) || null;
   Lead.find = (filter = {}) => {
     let result = [...leadMap.values()].filter((lead) => matches(lead, filter));
     const query = {
@@ -153,7 +167,9 @@ const startApi = async (t, { users, companies = [] }) => {
     Contact.findById = originals.contactFindById;
     Contact.find = originals.contactFind;
     Contact.prototype.save = originals.contactSave;
+    Contact.prototype.deleteOne = originals.contactDeleteOne;
     Lead.findById = originals.leadFindById;
+    Lead.findOne = originals.leadFindOne;
     Lead.find = originals.leadFind;
     Lead.prototype.save = originals.leadSave;
     await new Promise((resolve) => server.close(resolve));
@@ -195,10 +211,20 @@ test('contact and lead schemas define the required fields, roles, and status val
     'new',
     'contacted',
     'qualified',
+    'proposal',
+    'negotiation',
     'converted',
     'lost',
   ]);
-  assert.deepEqual(LEAD_STATUSES, ['new', 'contacted', 'qualified', 'converted', 'lost']);
+  assert.deepEqual(LEAD_STATUSES, [
+    'new',
+    'contacted',
+    'qualified',
+    'proposal',
+    'negotiation',
+    'converted',
+    'lost',
+  ]);
 });
 
 test('contacts enforce role access and assigned-company scope', async (t) => {
@@ -664,4 +690,200 @@ test('company assignment writes accept only active sales representatives', async
     ).status,
     404
   );
+});
+
+
+test('contacts support detail, search, editing with protected fields, and lead-guarded delete', async (t) => {
+  const admin = await createUser('admin', 'admin-contact-crud@example.com');
+  const manager = await createUser('sales_manager', 'manager-contact-crud@example.com');
+  const rep = await createUser('sales_representative', 'rep-contact-crud@example.com');
+  const otherRep = await createUser('sales_representative', 'other-rep-contact-crud@example.com');
+  const marketing = await createUser('marketing_manager', 'marketing-contact-crud@example.com');
+  const assignedCompany = makeCompany({ name: 'Rep Co', assignedTo: rep._id });
+  const otherCompany = makeCompany({ name: 'Other Co', assignedTo: otherRep._id });
+
+  const api = await startApi(t, {
+    users: [admin, manager, rep, otherRep, marketing],
+    companies: [assignedCompany, otherCompany],
+  });
+
+  const createAssigned = await request(api.urls.contacts, {
+    method: 'POST',
+    token: api.tokens[rep.email],
+    body: {
+      firstName: 'Asha',
+      lastName: 'Verma (Gold)',
+      email: 'asha.verma@jewels.example.com',
+      phone: '+91 99999',
+      designation: 'Director',
+      companyId: assignedCompany.id,
+    },
+  });
+  assert.equal(createAssigned.status, 201);
+  const contactA = (await createAssigned.json()).data.contact;
+
+  const createOther = await request(api.urls.contacts, {
+    method: 'POST',
+    token: api.tokens[admin.email],
+    body: {
+      firstName: 'Rohan',
+      lastName: 'Shah',
+      email: 'rohan@other.example.com',
+      companyId: otherCompany.id,
+    },
+  });
+  assert.equal(createOther.status, 201);
+  const contactB = (await createOther.json()).data.contact;
+
+  // Search (case-insensitive & regex-escaped) + companyId filter
+  const searchByLastName = await request(
+    `${api.urls.contacts}?search=${encodeURIComponent('(gold)')}`,
+    { token: api.tokens[marketing.email] }
+  );
+  assert.equal(searchByLastName.status, 200);
+  const searchLastBody = await searchByLastName.json();
+  assert.equal(searchLastBody.data.contacts.length, 1);
+  assert.equal(searchLastBody.data.contacts[0].id, contactA.id);
+
+  const searchByEmailAndCompany = await request(
+    `${api.urls.contacts}?companyId=${otherCompany.id}&search=ROHAN@OTHER`,
+    { token: api.tokens[admin.email] }
+  );
+  assert.equal(searchByEmailAndCompany.status, 200);
+  assert.equal((await searchByEmailAndCompany.json()).data.contacts.length, 1);
+
+  assert.equal(
+    (await request(`${api.urls.contacts}?unknown=1`, { token: api.tokens[admin.email] })).status,
+    400
+  );
+
+  // GET /api/contacts/:id scoping & validation
+  assert.equal(
+    (await request(`${api.urls.contacts}/invalid-id`, { token: api.tokens[admin.email] })).status,
+    400
+  );
+  assert.equal(
+    (
+      await request(`${api.urls.contacts}/65f000000000000000000001`, {
+        token: api.tokens[admin.email],
+      })
+    ).status,
+    404
+  );
+  assert.equal(
+    (await request(`${api.urls.contacts}/${contactA.id}`, { token: api.tokens[rep.email] })).status,
+    200
+  );
+  assert.equal(
+    (
+      await request(`${api.urls.contacts}/${contactA.id}`, {
+        token: api.tokens[marketing.email],
+      })
+    ).status,
+    200
+  );
+  assert.equal(
+    (await request(`${api.urls.contacts}/${contactB.id}`, { token: api.tokens[rep.email] })).status,
+    403
+  );
+
+  // PUT /api/contacts/:id validation, protected fields, and roles
+  assert.equal(
+    (
+      await request(`${api.urls.contacts}/${contactA.id}`, {
+        method: 'PUT',
+        token: api.tokens[marketing.email],
+        body: { firstName: 'Blocked' },
+      })
+    ).status,
+    403
+  );
+  assert.equal(
+    (
+      await request(`${api.urls.contacts}/${contactB.id}`, {
+        method: 'PUT',
+        token: api.tokens[rep.email],
+        body: { firstName: 'CrossRep' },
+      })
+    ).status,
+    403
+  );
+  for (const badBody of [
+    {},
+    { companyId: otherCompany.id },
+    { assignedTo: rep.id },
+    { createdBy: rep.id },
+    { email: 'not-an-email' },
+  ]) {
+    assert.equal(
+      (
+        await request(`${api.urls.contacts}/${contactA.id}`, {
+          method: 'PUT',
+          token: api.tokens[admin.email],
+          body: badBody,
+        })
+      ).status,
+      400
+    );
+  }
+  const updatedContact = await request(`${api.urls.contacts}/${contactA.id}`, {
+    method: 'PUT',
+    token: api.tokens[rep.email],
+    body: { firstName: '  Asha Updated ', designation: ' VP Sales ' },
+  });
+  assert.equal(updatedContact.status, 200);
+  const updatedContactBody = (await updatedContact.json()).data.contact;
+  assert.equal(updatedContactBody.firstName, 'Asha Updated');
+  assert.equal(updatedContactBody.designation, 'VP Sales');
+  assert.equal(updatedContactBody.companyId, assignedCompany.id);
+
+  // Create a lead referencing contactA using the new statuses (proposal, negotiation)
+  const proposalLead = await request(api.urls.leads, {
+    method: 'POST',
+    token: api.tokens[rep.email],
+    body: { companyId: assignedCompany.id, contactId: contactA.id, status: 'proposal' },
+  });
+  assert.equal(proposalLead.status, 201);
+  const proposalLeadId = (await proposalLead.json()).data.lead.id;
+
+  const negotiationStatus = await request(`${api.urls.leads}/${proposalLeadId}/status`, {
+    method: 'PUT',
+    token: api.tokens[rep.email],
+    body: { status: 'negotiation' },
+  });
+  assert.equal(negotiationStatus.status, 200);
+  assert.equal((await negotiationStatus.json()).data.lead.status, 'negotiation');
+
+  // DELETE /api/contacts/:id -> 409 when referenced by a lead, 403 for marketing / cross-rep
+  assert.equal(
+    (
+      await request(`${api.urls.contacts}/${contactA.id}`, {
+        method: 'DELETE',
+        token: api.tokens[marketing.email],
+      })
+    ).status,
+    403
+  );
+  assert.equal(
+    (
+      await request(`${api.urls.contacts}/${contactB.id}`, {
+        method: 'DELETE',
+        token: api.tokens[rep.email],
+      })
+    ).status,
+    403
+  );
+  const blockedDelete = await request(`${api.urls.contacts}/${contactA.id}`, {
+    method: 'DELETE',
+    token: api.tokens[admin.email],
+  });
+  assert.equal(blockedDelete.status, 409);
+
+  // Delete unreferenced contact succeeds
+  const deleteUnreferenced = await request(`${api.urls.contacts}/${contactB.id}`, {
+    method: 'DELETE',
+    token: api.tokens[manager.email],
+  });
+  assert.equal(deleteUnreferenced.status, 200);
+  assert.equal(api.contactMap.has(contactB.id), false);
 });

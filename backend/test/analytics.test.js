@@ -251,10 +251,14 @@ test('dashboard returns counts, zero-filled statuses and monthly months', async 
   assert.equal(body.data.metrics.revenuePipeline, 250);
   assert.equal(body.data.metrics.highIntentAccounts, 1);
   assert.equal(body.data.metrics.activeCampaigns, 0);
-  assert.equal(body.data.charts.leadsByStatus.length, 5);
+  assert.equal(body.data.charts.leadsByStatus.length, 7);
+  assert.deepEqual(
+    body.data.charts.leadsByStatus.map((item) => item.status),
+    ['new', 'contacted', 'qualified', 'proposal', 'negotiation', 'converted', 'lost']
+  );
   assert.deepEqual(
     body.data.charts.leadsByStatus.map((item) => item.count),
-    [1, 0, 0, 1, 0]
+    [1, 0, 0, 0, 0, 1, 0]
   );
   assert.equal(body.data.charts.monthlyLeadGeneration.length, 6);
   assert.equal(body.data.charts.monthlyLeadGeneration.at(-1).count, 2);
