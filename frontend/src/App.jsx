@@ -7,6 +7,7 @@ import ContactsPage from './pages/ContactsPage';
 import LeadsPage from './pages/LeadsPage';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
+import CompanyDetailsPage from './pages/CompanyDetailsPage';
 import { ROLES } from './utils/roles';
 
 const LEAD_ROLES = ['admin', 'sales_manager', 'sales_representative'];
@@ -27,6 +28,7 @@ function App() {
           >
             <Route path="/" element={<DashboardPage />} />
             <Route path="/companies" element={<CompaniesPage />} />
+            <Route path="/companies/:id" element={<CompanyDetailsPage />} />
             <Route path="/contacts" element={<ContactsPage />} />
             <Route
               path="/leads"

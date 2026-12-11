@@ -63,7 +63,7 @@ This is an educational implementation of the core ideas behind account-based mar
 | 3 - Activities and intent scoring | Implemented; 14 backend tests passing |
 | 4 - Contacts and leads | Implemented; 6 audit checks passing |
 | 5 - Dashboard analytics | Implemented; automated analytics tests passing |
-| 6 - Frontend | Dashboard, foundation, auth, layout, Companies, Contacts and Leads implemented; lint and build passing (browser/live verification pending) |
+| 6 - Frontend | Dashboard, foundation, auth, layout, Companies, company details, Contacts and Leads implemented; lint and build passing (browser/live verification pending) |
 | 7 - Docker, CI/CD and deployment | Pending |
 | Campaigns, tasks, notifications, Socket.IO, AI extensions | Deferred until after the core freeze |
 

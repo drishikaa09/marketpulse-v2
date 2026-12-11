@@ -21,3 +21,23 @@ export const createCompanyRequest = async (payload) => {
   const response = await apiClient.post('/companies', payload);
   return response.data.data.company;
 };
+
+export const getCompanyRequest = async (companyId) => {
+  const response = await apiClient.get(`/companies/${companyId}`);
+  return response.data.data.company;
+};
+
+export const updateCompanyRequest = async (companyId, payload) => {
+  const response = await apiClient.put(`/companies/${companyId}`, payload);
+  return response.data.data.company;
+};
+
+export const archiveCompanyRequest = async (companyId) => {
+  const response = await apiClient.delete(`/companies/${companyId}`);
+  return response.data.data.company;
+};
+
+export const getCompanyIntentRequest = async (companyId) => {
+  const response = await apiClient.get(`/companies/${companyId}/intent`);
+  return response.data.data;
+};

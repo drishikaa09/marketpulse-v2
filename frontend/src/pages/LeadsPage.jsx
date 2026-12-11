@@ -21,19 +21,14 @@ import {
   Table,
 } from '../components/ui';
 import { useAuth } from '../context/authContext';
-
-const LEAD_STATUSES = [
-  { value: 'new', label: 'New' },
-  { value: 'contacted', label: 'Contacted' },
-  { value: 'qualified', label: 'Qualified' },
-  { value: 'converted', label: 'Converted' },
-  { value: 'lost', label: 'Lost' },
-];
+import { LEAD_STATUSES } from '../utils/leadStatuses';
 
 const STATUS_VARIANTS = {
   new: 'blue',
   contacted: 'amber',
   qualified: 'indigo',
+  proposal: 'blue',
+  negotiation: 'amber',
   converted: 'emerald',
   lost: 'rose',
 };
@@ -335,6 +330,19 @@ const LeadsPage = () => {
               currency: 'USD',
               maximumFractionDigits: 0,
             }).format(lead.value),
+    },
+    {
+      key: 'followUpDate',
+      header: 'Follow-up',
+      render: (lead) => {
+        if (!lead.followUpDate) return '—';
+        const date = new Date(lead.followUpDate);
+        if (Number.isNaN(date.getTime())) return '—';
+        return new Intl.DateTimeFormat(undefined, {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+        }).format(date);
+      },
     },
     {
       key: 'assignedTo',

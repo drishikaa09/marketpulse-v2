@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { createCompanyRequest, getCompaniesRequest } from '../api/companiesApi';
 import {
   Badge,
@@ -99,6 +100,18 @@ const CompaniesPage = () => {
   const [creating, setCreating] = useState(false);
 
   const [reloadNonce, setReloadNonce] = useState(0);
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      setAppliedFilters((prev) =>
+        prev.search === draftFilters.search
+          ? prev
+          : { ...prev, search: draftFilters.search }
+      );
+      setPage(1);
+    }, 400);
+    return () => window.clearTimeout(timeout);
+  }, [draftFilters.search]);
 
   const buildQueryParams = useCallback(() => {
     const [sortBy, order] = appliedFilters.sort.split(':');
@@ -256,7 +269,12 @@ const CompaniesPage = () => {
       key: 'name',
       header: 'Company',
       render: (company) => (
-        <div className="font-medium text-slate-900">{company.name}</div>
+        <Link
+          to={`/companies/${company.id}`}
+          className="font-medium text-indigo-700 hover:text-indigo-800 hover:underline"
+        >
+          {company.name}
+        </Link>
       ),
     },
     {
