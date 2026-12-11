@@ -6,6 +6,7 @@ import CompaniesPage from './pages/CompaniesPage';
 import ContactsPage from './pages/ContactsPage';
 import LeadsPage from './pages/LeadsPage';
 import LoginPage from './pages/LoginPage';
+import DashboardPage from './pages/DashboardPage';
 import { ROLES } from './utils/roles';
 
 const LEAD_ROLES = ['admin', 'sales_manager', 'sales_representative'];
@@ -24,6 +25,7 @@ function App() {
               </ProtectedRoute>
             }
           >
+            <Route path="/" element={<DashboardPage />} />
             <Route path="/companies" element={<CompaniesPage />} />
             <Route path="/contacts" element={<ContactsPage />} />
             <Route
@@ -36,8 +38,7 @@ function App() {
             />
           </Route>
 
-          <Route path="/" element={<Navigate to="/companies" replace />} />
-          <Route path="*" element={<Navigate to="/companies" replace />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>

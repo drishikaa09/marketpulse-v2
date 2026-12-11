@@ -15,6 +15,7 @@ const Layout = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const navItems = [
+    { to: '/', label: 'Dashboard', end: true },
     canAccessCompanies(user?.role) && { to: '/companies', label: 'Companies' },
     canAccessContacts(user?.role) && { to: '/contacts', label: 'Contacts' },
     canAccessLeads(user?.role) && { to: '/leads', label: 'Leads' },
@@ -67,6 +68,7 @@ const Layout = () => {
             <NavLink
               key={item.to}
               to={item.to}
+              end={item.end}
               onClick={() => setSidebarOpen(false)}
               className={({ isActive }) =>
                 `flex items-center rounded-lg px-3 py-2 text-sm font-medium transition-colors ${

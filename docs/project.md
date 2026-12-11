@@ -140,7 +140,7 @@ Implementation decisions already made:
 | 4 — Contacts and leads | Implemented; 6 audit checks passing |
 | 5 — Dashboard analytics | Pending |
 | 6A — Frontend foundation and authentication | Implemented with layout and Companies page (Segment 5A); lint and build passing |
-| 6B — Company management frontend | Pending |
+| 6B — Dashboard frontend | Implemented; lint and build passing |
 | 6C — Activity and intent frontend | Pending |
 | 6D — Contacts and leads frontend | Implemented; lint and build passing |
 | 7A — Docker | Pending |
@@ -169,6 +169,20 @@ Implementation decisions already made:
 - Marketing_manager may list contacts but cannot create contacts or access leads.
 - Lead statuses: `new` (default), `contacted`, `qualified`, `converted`, `lost`.
 - Run `cd backend && npm run live:segment4:setup`, paste its PowerShell variables, then run `npm run live:segment4`.
+
+## Analytics
+
+| Method | Path | Access |
+|---|---|---|
+| GET | `/api/analytics/dashboard` | All authenticated roles |
+
+- Admin and sales_manager receive all non-archived company, contact, and lead analytics.
+- Sales representatives receive only assigned-company, assigned-contact, and assigned-lead data.
+- Marketing managers receive company, contact, industry, and high-intent data; lead metrics and lead charts are omitted.
+- `metrics` contains company, contact, lead, intent, pipeline, conversion, and campaign totals.
+- `charts` contains status, industry, monthly generation, high-intent company, sales-rep performance, and campaign performance arrays.
+- Lead status chart zero-fills the five statuses accepted by the Lead model.
+- Archived companies are excluded. Campaign analytics are zero/empty until campaigns exist.
 
 ## 10. Working Rules
 - Understand before implementing.

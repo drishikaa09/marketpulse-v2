@@ -62,8 +62,8 @@ This is an educational implementation of the core ideas behind account-based mar
 | 2 - Company management | Implemented; 4 automated checks passing |
 | 3 - Activities and intent scoring | Implemented; 14 backend tests passing |
 | 4 - Contacts and leads | Implemented; 6 audit checks passing |
-| 5 - Dashboard analytics | Pending |
-| 6 - Frontend | Foundation, auth, layout, Companies, Contacts and Leads implemented; lint and build passing (browser/live verification pending) |
+| 5 - Dashboard analytics | Implemented; automated analytics tests passing |
+| 6 - Frontend | Dashboard, foundation, auth, layout, Companies, Contacts and Leads implemented; lint and build passing (browser/live verification pending) |
 | 7 - Docker, CI/CD and deployment | Pending |
 | Campaigns, tasks, notifications, Socket.IO, AI extensions | Deferred until after the core freeze |
 
@@ -295,6 +295,12 @@ Sales representatives can list and create contacts only for companies assigned t
 Lead statuses are `new` (default), `contacted`, `qualified`, `converted`, and `lost`. Sales representatives may only view and manage their assigned leads; they are automatically assigned leads they create and cannot change ownership. Admins and Sales Managers may assign leads to active Sales Representatives. Lead `createdBy` and note authors are derived from the authenticated user.
 Lead updates cannot change `companyId`, `assignedTo`, or `createdBy`; changing a lead's company or owner is not supported.
 
+### Analytics
+
+| Method | Endpoint | Description | Access |
+|---|---|---|---|
+| GET | `/api/analytics/dashboard` | Role-scoped dashboard metrics and chart data | Any authenticated role |
+
 ---
 
 ## Database Overview
@@ -363,7 +369,7 @@ Intent is calculated on the backend from recorded activities. The score is recom
 - Starting the API with `npm start` requires valid `MONGO_URI` and `JWT_SECRET` values in `backend/.env`.
 - Postman collection: `VERIFY: path once exported`.
 
-Automated checks (`npm test`, 19 tests) cover authentication, role permissions, user endpoint validation and access control, company CRUD and representative assignment, contact validation and company scoping, lead lifecycle/ownership/notes, activity tracking-key validation, event deduplication (including unique-index races), scoring and UTC repeated visits, intent breakdown, self-service profile/password changes, admin restrictions, and an existing token rejected after account deactivation. Endpoint tests stub database operations; persistence against a live MongoDB instance is not covered.
+Automated checks (`npm test`, 23 tests) cover authentication, role permissions, user endpoint validation and access control, company CRUD and representative assignment, contact validation and company scoping, lead lifecycle/ownership/notes, dashboard aggregation and role scoping, activity tracking-key validation, event deduplication (including unique-index races), scoring and UTC repeated visits, intent breakdown, self-service profile/password changes, admin restrictions, and an existing token rejected after account deactivation. Endpoint tests stub database operations; persistence against a live MongoDB instance is not covered.
 
 ---
 
