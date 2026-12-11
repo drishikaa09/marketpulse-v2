@@ -40,9 +40,9 @@ const Layout = () => {
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="flex h-16 items-center justify-between border-b border-slate-200 px-5">
+        <div className="flex h-14 items-center justify-between border-b border-slate-200 px-4">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-sm font-bold text-white">
+            <span className="flex h-8 w-8 items-center justify-center rounded-md bg-indigo-600 text-sm font-bold text-white">
               M
             </span>
             <div>
@@ -58,7 +58,7 @@ const Layout = () => {
             onClick={() => setSidebarOpen(false)}
             aria-label="Close navigation menu"
           >
-            ✕
+            Close
           </button>
         </div>
 
@@ -88,7 +88,7 @@ const Layout = () => {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 sm:px-6">
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 sm:px-6">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -117,7 +117,7 @@ const Layout = () => {
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6">
+        <main className="flex-1 p-4 sm:p-5">
           <div className="mx-auto max-w-7xl">
             <Outlet />
           </div>

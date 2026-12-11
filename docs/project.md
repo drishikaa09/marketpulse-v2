@@ -142,7 +142,7 @@ Implementation decisions already made:
 | 6A — Frontend foundation and authentication | Implemented with layout and Companies page (Segment 5A); lint and build passing |
 | 6B — Company management frontend | Pending |
 | 6C — Activity and intent frontend | Pending |
-| 6D — Contacts, leads and dashboard frontend | Pending |
+| 6D — Contacts and leads frontend | Implemented; lint and build passing |
 | 7A — Docker | Pending |
 | 7B — CI/CD | Pending |
 | 7C — Deployment | Pending |

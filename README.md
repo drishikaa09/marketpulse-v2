@@ -63,7 +63,7 @@ This is an educational implementation of the core ideas behind account-based mar
 | 3 - Activities and intent scoring | Implemented; 14 backend tests passing |
 | 4 - Contacts and leads | Implemented; 6 audit checks passing |
 | 5 - Dashboard analytics | Pending |
-| 6 - Frontend | Segment 5A (foundation, auth, layout, companies page) implemented; lint and build passing (browser/live verification pending) |
+| 6 - Frontend | Foundation, auth, layout, Companies, Contacts and Leads implemented; lint and build passing (browser/live verification pending) |
 | 7 - Docker, CI/CD and deployment | Pending |
 | Campaigns, tasks, notifications, Socket.IO, AI extensions | Deferred until after the core freeze |
 
@@ -359,6 +359,7 @@ Intent is calculated on the backend from recorded activities. The score is recom
 - Run backend authentication, user-management, company, activity, contacts, and leads checks from `backend/` with `npm test` (`node --test`).
 - Run the live Segment 4 HTTP check from `backend/` with `npm run live:segment4` after setting the live-check inputs listed above.
 - Create the live Segment 4 fixtures and print the PowerShell variables with `npm run live:segment4:setup`, then run `npm run live:segment4`.
+- Run frontend lint and build from `frontend/` with `npm run lint` and `npm run build`.
 - Starting the API with `npm start` requires valid `MONGO_URI` and `JWT_SECRET` values in `backend/.env`.
 - Postman collection: `VERIFY: path once exported`.
 

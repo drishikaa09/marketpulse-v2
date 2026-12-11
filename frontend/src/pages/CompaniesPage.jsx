@@ -274,8 +274,9 @@ const CompaniesPage = () => {
     {
       key: 'employeeCount',
       header: 'Employees',
+      align: 'right',
       render: (company) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center justify-end gap-2 tabular-nums">
           <span>
             {company.employeeCount !== undefined && company.employeeCount !== null
               ? company.employeeCount.toLocaleString()
@@ -288,6 +289,7 @@ const CompaniesPage = () => {
     {
       key: 'annualRevenue',
       header: 'Annual Revenue',
+      align: 'right',
       render: (company) => formatCurrency(company.annualRevenue),
     },
     {
@@ -302,21 +304,30 @@ const CompaniesPage = () => {
     {
       key: 'intentScore',
       header: 'Intent Score',
-      render: (company) => (
-        <Badge variant="indigo">{company.intentScore ?? 0}</Badge>
-      ),
+      align: 'right',
+      render: (company) => {
+        const score = company.intentScore;
+        if (score === undefined || score === null) {
+          return <span className="text-slate-400">—</span>;
+        }
+        const variant = score >= 70 ? 'emerald' : score >= 40 ? 'amber' : 'neutral';
+        return (
+          <Badge variant={variant} className="ml-auto">
+            {score}
+          </Badge>
+        );
+      },
     },
     {
       key: 'assignedTo',
       header: 'Assigned Representative',
-      render: (company) =>
-        company.assignedTo ? (
-          <span className="font-mono text-xs text-slate-700">
-            {company.assignedTo}
-          </span>
-        ) : (
-          <span className="text-slate-400">Unassigned</span>
-        ),
+      render: (company) => {
+        const assignedName =
+          typeof company.assignedTo === 'object' && company.assignedTo?.name
+            ? company.assignedTo.name
+            : null;
+        return <span className="text-slate-400">{assignedName || '—'}</span>;
+      },
     },
   ];
 
