@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { getCompaniesRequest } from '../api/companiesApi';
 import { getContactsRequest } from '../api/contactsApi';
 import {
@@ -46,6 +46,8 @@ const INITIAL_CREATE = {
 const LeadsPage = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const notificationLeadId = searchParams.get('leadId') || '';
   const canCreate = ['admin', 'sales_manager', 'sales_representative'].includes(user?.role);
   const canAssign = user?.role === 'admin' || user?.role === 'sales_manager';
 
@@ -130,6 +132,7 @@ const LeadsPage = () => {
     ...(user?.id ? [[user.id, user.name]].filter((item) => item[1]) : []),
   ]);
   const noteLead = leads.find((lead) => lead.id === noteLeadId);
+  const notificationLead = leads.find((lead) => lead.id === notificationLeadId);
   const contactNameById = Object.fromEntries(
     contacts.map((item) => [item.id, `${item.firstName} ${item.lastName}`])
   );
@@ -364,6 +367,19 @@ const LeadsPage = () => {
 
   return (
     <div className="space-y-5">
+      {notificationLead ? (
+        <Card title="Lead from notification">
+          <p className="text-sm text-slate-400">
+            {companyNameById[notificationLead.companyId] || 'Company'} · {notificationLead.status}
+          </p>
+          <Link
+            to={`/companies/${notificationLead.companyId}`}
+            className="mt-2 inline-block text-sm text-cyan-200 hover:text-cyan-100"
+          >
+            Open related company
+          </Link>
+        </Card>
+      ) : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-slate-900">Leads</h1>

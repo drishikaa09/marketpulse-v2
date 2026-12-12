@@ -18,6 +18,7 @@ import {
 import { getDashboardRequest } from '../api/analyticsApi';
 import { getActivitiesRequest } from '../api/activitiesApi';
 import { getCompaniesRequest } from '../api/companiesApi';
+import { askAssistantRequest } from '../api/aiApi';
 import { useAuth } from '../context/authContext';
 import {
   Badge,
@@ -65,6 +66,22 @@ const DashboardPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reloadNonce, setReloadNonce] = useState(0);
+  const [assistantQuestion, setAssistantQuestion] = useState('');
+  const [assistantResult, setAssistantResult] = useState(null);
+  const [assistantError, setAssistantError] = useState('');
+  const [assistantLoading, setAssistantLoading] = useState(false);
+
+  const askAssistant = async (question = assistantQuestion) => {
+    setAssistantError('');
+    setAssistantLoading(true);
+    try {
+      setAssistantResult(await askAssistantRequest(question));
+    } catch (err) {
+      setAssistantError(err.message || 'Unable to answer that question.');
+    } finally {
+      setAssistantLoading(false);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -222,6 +239,25 @@ const DashboardPage = () => {
 
   return (
     <div className="space-y-5">
+      {user?.role !== 'marketing_manager' ? (
+        <Card title="Sales assistant" subtitle="Ask about your in-scope companies, activity and follow-ups.">
+          <form onSubmit={(event) => { event.preventDefault(); askAssistant(); }} className="space-y-3">
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <input aria-label="Ask the sales assistant" className="min-w-0 flex-1 rounded-lg border border-[#78aaff]/20 bg-[#09101d] px-3 py-2 text-sm text-slate-100" placeholder="Which companies should I contact today?" value={assistantQuestion} onChange={(event) => setAssistantQuestion(event.target.value)} />
+              <button className="rounded-md bg-cyan-400 px-4 py-2 text-sm font-medium text-slate-950 disabled:opacity-50" type="submit" disabled={assistantLoading || !assistantQuestion.trim()}>{assistantLoading ? 'Thinking…' : 'Ask'}</button>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {['Which companies should I contact today?', 'Show accounts with recent activity', 'Which follow-ups are overdue?'].map((prompt) => <button key={prompt} type="button" className="rounded-full border border-[rgba(120,170,255,.18)] px-3 py-1 text-xs text-slate-300 hover:border-cyan-300/40" onClick={() => { setAssistantQuestion(prompt); askAssistant(prompt); }}>{prompt}</button>)}
+            </div>
+          </form>
+          {assistantError ? <p role="alert" className="mt-3 text-sm text-rose-300">{assistantError}</p> : null}
+          {assistantResult ? <div className="mt-4 space-y-3 rounded-lg border border-[rgba(120,170,255,.14)] p-3">
+            <div className="flex items-start gap-2"><Badge variant={assistantResult.source === 'llm' ? 'blue' : 'neutral'}>{assistantResult.source === 'llm' ? 'AI' : 'Rule-based'}</Badge><p className="text-sm text-slate-200">{assistantResult.answer}</p></div>
+            {assistantResult.companies?.length ? <div className="flex flex-wrap gap-2">{assistantResult.companies.map((company) => <Link key={company.id} className="text-sm text-cyan-300 hover:underline" to={`/companies/${company.id}`}>{company.name}</Link>)}</div> : <p className="text-sm text-slate-400">No companies were referenced.</p>}
+            {!assistantResult.aiConfigured ? <p className="text-xs text-slate-500">No AI key is configured; this answer uses the rule-based fallback.</p> : null}
+          </div> : null}
+        </Card>
+      ) : null}
       <div>
         <p className="text-xs font-medium uppercase tracking-[.18em] text-cyan-300/70">Revenue intelligence</p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-100">

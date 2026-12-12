@@ -68,6 +68,9 @@ const campaignSchema = new mongoose.Schema(
         message: 'Goal converted leads must be an integer',
       },
     },
+    targetReachedNotifiedAt: {
+      type: Date,
+    },
     isArchived: {
       type: Boolean,
       default: false,

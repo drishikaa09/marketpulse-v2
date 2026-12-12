@@ -68,7 +68,9 @@ This is an educational implementation of the core ideas behind account-based mar
 | 7 - Docker, CI/CD and deployment | Pending |
 | Campaigns | Implemented (backend + `/campaigns`, `/campaigns/:id`, and dashboard `activeCampaigns` / `campaignPerformance` UI); backend tests, lint and build passing (browser verification pending) |
 | Tasks | Implemented (backend `/api/tasks` + `/tasks` UI with quick-add links on Company Details and Leads); backend tests, lint and build passing (browser verification pending) |
-| Notifications, Socket.IO, AI extensions | Deferred until after the core freeze |
+| Notifications and Socket.IO | Implemented; backend tests passing, browser verification pending |
+| Demo website and activity tracking | Implemented; backend route checks passing, browser verification pending |
+| AI extensions | Implemented; backend tests, lint and build passing (browser verification pending) |
 
 Core freeze date: **13 December 2026**.
 
@@ -80,13 +82,13 @@ For the detailed segment table and design decisions, see [`docs/project.md`](doc
 
 | Layer | Technology |
 |---|---|
-| Frontend | React, JavaScript, Vite, React Router, Tailwind CSS, Axios (charts planned) |
-| Backend | Node.js, Express.js, REST APIs |
+| Frontend | React, JavaScript, Vite, React Router, Tailwind CSS, Axios, Socket.IO client |
+| Backend | Node.js, Express.js, REST APIs, Socket.IO |
 | Database | MongoDB Atlas, Mongoose |
 | Authentication | JWT, bcrypt |
 | Testing | Postman |
 | Version control | Git, GitHub |
-| Planned | Docker, CI/CD, Socket.IO |
+| Planned | Docker, CI/CD |
 
 ---
 
@@ -112,12 +114,12 @@ backend/
 ```
 frontend/
 ├── .env.example   # optional VITE_API_BASE_URL override
-├── vite.config.js # Vite + Tailwind CSS + /api dev proxy to http://localhost:5000
+├── vite.config.js # Vite + Tailwind CSS + /api and websocket proxies to localhost:5000
 └── src/
-    ├── api/       # Axios client, auth, campaign, company, contact, lead, task, and user API modules
-    ├── components/# Layout, ProtectedRoute, and reusable UI primitives
-    ├── context/   # AuthContext and AuthProvider
-    ├── pages/     # Dashboard, Companies, Contacts, Leads, Campaigns, Tasks, Activities, Users, Profile, Login
+    ├── api/       # Axios client, auth, notification, campaign, company, contact, lead, task, and user API modules
+    ├── components/# Layout, NotificationBell, ProtectedRoute, toast, and reusable UI primitives
+    ├── context/   # AuthContext, NotificationsProvider, and providers
+    ├── pages/     # Dashboard, Companies, Contacts, Leads, Campaigns, Tasks, Notifications, Activities, Users, Profile, Login
     └── utils/     # localStorage auth helpers, lead statuses, and role guards
 ```
 
@@ -173,8 +175,12 @@ cp .env.example .env
 | `TRACKING_KEY` | Shared secret required by the activity tracking endpoint |
 | `DEMO_SEED_PASSWORD` | Password used only for demo users created by `npm run seed:demo`; never stored or printed by the script |
 | `CORS_ORIGINS` | Comma-separated allowed browser origins for CORS (defaults to `http://localhost:5173`) |
+| `ENABLE_DEMO_SITE` | Serve the JewelERP demo and enable tracking routes (defaults to `false`) |
+| `GEMINI_API_KEY` | Optional key for Gemini AI features; omitted or failed calls use rule-based responses |
+| `LLM_MODEL` | Optional Gemini model name (defaults to `gemini-3.8-flash`) |
 
 | `VITE_API_BASE_URL` | Optional frontend override for API base URL (defaults to `/api` via Vite proxy) |
+| `VITE_DEMO_SITE_URL` | Optional demo-site base URL opened from Company Details (defaults to `http://localhost:5000/demo`) |
 
 Live Segment 4 check inputs (set only when running `npm run live:segment4`): `BASE_URL`, `REP_A_TOKEN`, `REP_B_TOKEN`, `REP_B_USER_ID`, `ADMIN_TOKEN`, `MANAGER_TOKEN`, `MARKETING_TOKEN`, `REP_A_COMPANY_ID`, `REP_B_COMPANY_ID`, `REP_A_LEAD_ID`, `REP_B_LEAD_ID`. These values are supplied by the caller and are never committed.
 
@@ -256,6 +262,8 @@ Admins cannot demote or deactivate themselves or the last active admin. Password
 | POST | `/api/activities` | Record an activity using `x-tracking-key` | Tracking key required; no JWT | 201, 200 duplicate, 400, 401, 404 |
 | GET | `/api/activities` | List activities with optional company/event filters and pagination (reps scoped to assigned companies) | Any authenticated user (rep-scoped) | 200, 400, 401, 403 |
 | GET | `/api/companies/:id/intent` | Get intent score, classification, and event-type breakdown (reps scoped to assigned companies) | Any authenticated user (rep-scoped) | 200, 400, 401, 403, 404 |
+| GET | `/demo/` | Serve the JewelERP demonstration website and brochure | Public when `ENABLE_DEMO_SITE=true` | 200, 404 |
+| POST | `/demo/track` | Record demo activity through the shared activity service with server-side tracking key | Public when enabled; key applied server-side | 201, 200 duplicate, 400, 401, 404 |
 
 `GET /api/activities` defaults to page `1` and limit `10`; the maximum limit is `100`. Set `TRACKING_KEY` in `backend/.env`; never send activity `points` from a client. New events recompute the company's score from stored activity points and cap it at `100`. A company earns `repeated_visit` points only once per UTC calendar day; later same-day visits are stored with `0` points. Repeated event IDs return `200` with `duplicate: true`.
 
@@ -275,8 +283,19 @@ Admins cannot demote or deactivate themselves or the last active admin. Password
 - `industry`, `location`, `size` (`small`, `medium`, `large`), `status` (`prospect`, `customer`, `inactive`): field filters.
 - `sortBy` (`name`, `intentScore`, `annualRevenue`, `createdAt`; default `createdAt`) and `order` (`asc`, `desc`; default `desc`).
 - `includeArchived`: set to `true` to include archived companies (excluded by default).
+- `minIntentScore`: optional integer from `0` to `100`; returns companies at or above the score.
 
 Allowed write fields are `name` (required on create), `website` (lowercased, unique when present), `industry`, `location`, `employeeCount` (integer >= 0), `annualRevenue` (number >= 0), `status` (`prospect`, `customer`, `inactive`; default `prospect`), and optional `assignedTo` (an active `sales_representative` user ID, or `null` to unassign). Clients cannot set `size`, `intentScore`, or `isArchived` directly.
+
+### Demo site and AI endpoints
+
+| Method | Endpoint | Description | Access |
+|---|---|---|---|
+| POST | `/api/ai/company-summary` | Summarize a company's activity, score breakdown, contacts and leads | Authenticated admin, sales_manager, sales_representative, marketing_manager (reps assigned-company scoped) |
+| POST | `/api/ai/assistant` | Answer questions from in-scope companies and follow-ups | Authenticated admin, sales_manager, sales_representative |
+| POST | `/api/ai/search` | Return companies using validated interpreted filters | Authenticated admin, sales_manager, sales_representative, marketing_manager (reps assigned-company scoped) |
+
+Enable the site by setting `ENABLE_DEMO_SITE=true` in `backend/.env`, start the backend and open `/demo/`. AI endpoints allow 20 requests per user per hour. Set `GEMINI_API_KEY` optionally; missing keys or failed calls use rule-based responses. The model receives no contact email or phone values.
 
 ### Contacts
 
@@ -296,12 +315,12 @@ Sales representatives can list, view, create, edit, and delete contacts only for
 |---|---|---|---|---|
 | GET | `/api/leads` | List leads; filters: `companyId`, `status`, `assignedTo` | Admin, Sales Manager, Sales Representative | 200, 400, 401, 403 |
 | POST | `/api/leads` | Create a lead for an existing company and optional same-company contact | Admin, Sales Manager, Sales Representative | 201, 400, 401, 403, 404 |
-| PUT | `/api/leads/:id` | Update lead company, contact, status, value, follow-up date, or assignment | Admin, Sales Manager, assigned Sales Representative | 200, 400, 401, 403, 404 |
+| PUT | `/api/leads/:id` | Update contact, status, value, or follow-up date (`assignedTo`, `companyId`, and `createdBy` are protected) | Admin, Sales Manager, assigned Sales Representative | 200, 400, 401, 403, 404 |
 | PUT | `/api/leads/:id/status` | Update lead status | Admin, Sales Manager, assigned Sales Representative | 200, 400, 401, 403, 404 |
 | POST | `/api/leads/:id/notes` | Append a note attributed to the authenticated user | Admin, Sales Manager, assigned Sales Representative | 201, 400, 401, 403, 404 |
 
 Lead statuses are `new` (default), `contacted`, `qualified`, `proposal`, `negotiation`, `converted`, and `lost`. Sales representatives may only view and manage their assigned leads; they are automatically assigned leads they create and cannot change ownership. Admins and Sales Managers may assign leads to active Sales Representatives. Lead `createdBy` and note authors are derived from the authenticated user.
-Lead updates cannot change `companyId`, `assignedTo`, or `createdBy`; changing a lead's company or owner is not supported.
+Lead updates cannot change `companyId`, `assignedTo`, or `createdBy`. Admins and Sales Managers may assign an active Sales Representative when creating a lead; representatives are automatically assigned leads they create.
 
 ### Analytics
 
@@ -337,11 +356,22 @@ Lead updates cannot change `companyId`, `assignedTo`, or `createdBy`; changing a
 
 Tasks return a computed `status` of `overdue` when `pending` or `in_progress` with `dueDate` in the past. Marketing managers receive `403` on all task endpoints.
 
+### Notifications
+
+| Method | Endpoint | Description | Access | Status codes |
+|---|---|---|---|---|
+| GET | `/api/notifications` | List the authenticated user's notifications, newest first (`page`, `limit`, optional `unread=true`) | Any authenticated user | 200, 400, 401 |
+| GET | `/api/notifications/unread-count` | Get own unread notification count | Any authenticated user | 200, 401 |
+| PATCH | `/api/notifications/:id/read` | Mark own notification read; foreign IDs return 404 | Any authenticated user | 200, 400, 401, 404 |
+| PATCH | `/api/notifications/read-all` | Mark all own notifications read | Any authenticated user | 200, 401 |
+
+Events include high-intent company threshold crossings, lead/task assignments, lead status changes, tasks due within 24 hours, and active campaign conversion goals. Socket.IO authenticates the JWT sent in handshake `auth.token` and emits `notification:new` only to the recipient's `user:<id>` room. `CORS_ORIGINS` controls socket CORS; no new environment variable is required. The frontend shows the latest five in the header and polls unread count every 60 seconds while disconnected.
+
 ---
 
 ## Database Overview
 
-The design defines nine collections. Users, Companies, Contacts, Leads, Activities, Campaigns, CampaignAccounts, and Tasks currently have Mongoose schemas; Notifications is planned.
+The design defines nine collections. Users, Companies, Contacts, Leads, Activities, Campaigns, CampaignAccounts, Tasks, and Notifications have Mongoose schemas.
 
 | Collection | Purpose |
 |---|---|
@@ -398,7 +428,7 @@ Intent is calculated on the backend from recorded activities. The score is recom
 
 ## Testing
 
-- Run backend authentication, user-management, company, activity, contacts, and leads checks from `backend/` with `npm test` (`node --test`).
+- Run backend authentication, user-management, company, activity, contacts, leads, task, campaign, and notification checks from `backend/` with `npm test` (`node --test`).
 - Run the live Segment 4 HTTP check from `backend/` with `npm run live:segment4` after setting the live-check inputs listed above.
 - Create the live Segment 4 fixtures and print the PowerShell variables with `npm run live:segment4:setup`, then run `npm run live:segment4`.
 - Run frontend lint and build from `frontend/` with `npm run lint` and `npm run build`.
@@ -406,7 +436,7 @@ Intent is calculated on the backend from recorded activities. The score is recom
 - Starting the API with `npm start` requires valid `MONGO_URI` and `JWT_SECRET` values in `backend/.env`.
 - Postman collection: `VERIFY: path once exported`.
 
-Automated checks (`npm test`, 34 tests) cover authentication, CORS origin checks, role permissions, user endpoint validation and access control, company CRUD and representative assignment, contact CRUD/search/lead-delete guards and company scoping, lead lifecycle/7-stage statuses/ownership/notes, campaign CRUD/ownership/matching/targeting/analytics, task CRUD/role scoping/protected fields/overdue computation/status filters, dashboard aggregation and role scoping (including active campaigns and campaign performance), activity tracking-key validation, event deduplication (including unique-index races), scoring and UTC repeated visits, intent breakdown and rep ownership checks, self-service profile/password changes, admin restrictions, and an existing token rejected after account deactivation. Endpoint tests stub database operations; persistence against a live MongoDB instance is not covered.
+Automated checks (`npm test`, 41 tests) cover authentication, CORS origin checks, role permissions, user endpoint validation and access control, company CRUD and representative assignment, minimum-intent filtering, contact CRUD/search/lead-delete guards and company scoping, lead lifecycle/7-stage statuses/ownership/notes, campaign CRUD/ownership/matching/targeting/analytics, task CRUD/role scoping/protected fields/overdue computation/status filters, notification API scoping, notification event hooks and due-soon scheduling, recipient-room emission and socket JWT validation, dashboard aggregation and role scoping, activity tracking-key validation, demo tracking activation/validation/shared service, AI fallback/search-filter/scoping behavior, event deduplication, scoring and UTC repeated visits, self-service profile/password changes, and account deactivation. Endpoint tests stub database operations; persistence against a live MongoDB instance is not covered.
 
 ---
 
@@ -451,9 +481,6 @@ Do not document planned features as completed. Do not rewrite unrelated sections
 - Docker, CI/CD and deployment
 
 **After the core freeze**
-- Marketing campaigns
-- Tasks and notifications
-- Real-time notifications with Socket.IO
 - AI extensions (account summaries, natural language search)
 
 ---

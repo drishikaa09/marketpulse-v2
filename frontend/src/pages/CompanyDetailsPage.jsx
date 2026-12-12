@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { getActivitiesRequest } from '../api/activitiesApi';
+import { getCompanySummaryRequest } from '../api/aiApi';
 import {
   archiveCompanyRequest,
   getCompanyIntentRequest,
@@ -82,6 +83,9 @@ const CompanyDetailsPage = () => {
   const [saving, setSaving] = useState(false);
   const [archiveError, setArchiveError] = useState('');
   const [archiving, setArchiving] = useState(false);
+  const [summary, setSummary] = useState(null);
+  const [summaryLoading, setSummaryLoading] = useState(false);
+  const [summaryError, setSummaryError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -191,6 +195,18 @@ const CompanyDetailsPage = () => {
     }
   };
 
+  const handleGenerateSummary = async () => {
+    setSummaryLoading(true);
+    setSummaryError('');
+    try {
+      setSummary(await getCompanySummaryRequest(id));
+    } catch (err) {
+      setSummaryError(err.message || 'Unable to generate company summary.');
+    } finally {
+      setSummaryLoading(false);
+    }
+  };
+
   if (loading) return <LoadingState label="Loading company..." />;
   if (error) {
     return (
@@ -208,6 +224,9 @@ const CompanyDetailsPage = () => {
 
   const score = company.intentScore ?? intent?.intentScore ?? 0;
   const intentVariant = score >= 70 ? 'emerald' : score >= 40 ? 'amber' : 'neutral';
+  const canOpenDemo = user?.role === 'admin' || user?.role === 'sales_manager' ||
+    (user?.role === 'sales_representative' && String(company.assignedTo) === String(user.id));
+  const demoBaseUrl = import.meta.env.VITE_DEMO_SITE_URL || 'http://localhost:5000/demo';
 
   const breakdownColumns = [
     { key: 'eventType', header: 'Event' },
@@ -255,7 +274,7 @@ const CompanyDetailsPage = () => {
             {company.industry || 'Industry not set'} · {company.location || 'Location not set'}
           </p>
         </div>
-        {canEdit || canArchive || canCreateTask ? (
+        {canEdit || canArchive || canCreateTask || canOpenDemo ? (
           <div className="flex flex-wrap gap-2">
             {canCreateTask ? (
               <Button
@@ -263,6 +282,11 @@ const CompanyDetailsPage = () => {
                 onClick={() => navigate(`/tasks?companyId=${company.id}`)}
               >
                 Add task
+              </Button>
+            ) : null}
+            {canOpenDemo ? (
+              <Button variant="secondary" onClick={() => window.open(`${demoBaseUrl.replace(/\/$/, '')}/?companyId=${encodeURIComponent(company.id)}`, '_blank', 'noopener,noreferrer')}>
+                Open demo site as this company
               </Button>
             ) : null}
             {canEdit ? (
@@ -321,6 +345,20 @@ const CompanyDetailsPage = () => {
             </dd>
           </div>
         </dl>
+      </Card>
+
+      <Card title="AI company summary" subtitle="Summary based on this company’s recorded activity, intent, contacts and leads.">
+        <div className="space-y-3">
+          {summaryError ? <ErrorState title="Could not generate summary" message={summaryError} /> : null}
+          {summary ? (
+            <div className="flex items-start gap-3 rounded-lg border border-[rgba(120,170,255,.14)] p-3">
+              <Badge variant={summary.source === 'llm' ? 'blue' : 'neutral'}>{summary.source === 'llm' ? 'AI' : 'Rule-based'}</Badge>
+              <p className="text-sm text-slate-200">{summary.summary}</p>
+            </div>
+          ) : <p className="text-sm text-slate-400">Generate a concise summary from the company’s current MarketPulse records.</p>}
+          {summary && !summary.aiConfigured ? <p className="text-xs text-slate-500">No AI key is configured; this summary uses the rule-based fallback.</p> : null}
+          <Button onClick={handleGenerateSummary} loading={summaryLoading}>Generate AI summary</Button>
+        </div>
       </Card>
 
       {showEdit && editValues ? (

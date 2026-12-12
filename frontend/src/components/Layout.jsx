@@ -18,6 +18,7 @@ import {
   ChevronRight,
   LayoutDashboard,
   Megaphone,
+  Bell,
   Menu,
   Settings,
   Target,
@@ -26,6 +27,7 @@ import {
   X,
 } from 'lucide-react';
 import { Button } from './ui';
+import NotificationBell from './NotificationBell';
 
 const Layout = () => {
   const { user, logout } = useAuth();
@@ -52,6 +54,7 @@ const Layout = () => {
     canAccessTasks(user?.role) && { to: '/tasks', label: 'Tasks', icon: CheckSquare },
     canAccessCampaigns(user?.role) && { to: '/campaigns', label: 'Campaigns', icon: Megaphone },
     { to: '/activities', label: 'Activities', icon: Activity },
+    { to: '/notifications', label: 'Notifications', icon: Bell },
     user?.role === 'admin' && { to: '/users', label: 'Users', icon: UserCog },
     { to: '/profile', label: 'Settings', icon: Settings },
   ].filter(Boolean);
@@ -169,6 +172,7 @@ const Layout = () => {
           </div>
 
           <div className="relative flex items-center gap-3">
+            <NotificationBell />
             <button
               type="button"
               onClick={() => setUserMenuOpen((value) => !value)}

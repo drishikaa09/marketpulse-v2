@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { searchCompaniesWithAiRequest } from '../api/aiApi';
 import { createCompanyRequest, getCompaniesRequest } from '../api/companiesApi';
 import {
   Badge,
@@ -51,6 +52,7 @@ const INITIAL_FILTERS = {
   size: '',
   status: '',
   sort: 'createdAt:desc',
+  minIntentScore: '',
 };
 
 const INITIAL_FORM = {
@@ -100,6 +102,10 @@ const CompaniesPage = () => {
   const [creating, setCreating] = useState(false);
 
   const [reloadNonce, setReloadNonce] = useState(0);
+  const [naturalQuery, setNaturalQuery] = useState('');
+  const [naturalError, setNaturalError] = useState('');
+  const [naturalLoading, setNaturalLoading] = useState(false);
+  const [aiFilters, setAiFilters] = useState({});
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {
@@ -125,6 +131,7 @@ const CompaniesPage = () => {
       status: appliedFilters.status,
       sortBy,
       order,
+      minIntentScore: appliedFilters.minIntentScore,
     };
   }, [appliedFilters, page]);
 
@@ -170,6 +177,7 @@ const CompaniesPage = () => {
     setError('');
     setPage(1);
     setAppliedFilters({ ...draftFilters });
+    setAiFilters({});
   };
 
   const handleResetFilters = () => {
@@ -177,6 +185,49 @@ const CompaniesPage = () => {
     setError('');
     setDraftFilters(INITIAL_FILTERS);
     setAppliedFilters(INITIAL_FILTERS);
+    setPage(1);
+    setAiFilters({});
+  };
+
+  const handleNaturalSearch = async (event) => {
+    event.preventDefault();
+    setNaturalError('');
+    setNaturalLoading(true);
+    try {
+      const result = await searchCompaniesWithAiRequest(naturalQuery);
+      const filters = result.filters || {};
+      const next = {
+        ...INITIAL_FILTERS,
+        industry: filters.industry || '',
+        location: filters.location || '',
+        size: filters.size || '',
+        status: filters.status || '',
+        minIntentScore: filters.minIntentScore === undefined ? '' : String(filters.minIntentScore),
+        sort: filters.sort ? `${filters.sort === 'revenue' ? 'annualRevenue' : filters.sort}:desc` : INITIAL_FILTERS.sort,
+      };
+      setCompanies(Array.isArray(result.data) ? result.data : []);
+      setPagination({ page: result.page || 1, limit: result.limit || 10, total: result.total || 0, totalPages: result.totalPages || 0 });
+      setAiFilters(filters);
+      setDraftFilters(next);
+      setAppliedFilters(next);
+      setPage(1);
+    } catch (err) {
+      setNaturalError(err.message || 'Unable to search companies.');
+    } finally {
+      setNaturalLoading(false);
+    }
+  };
+
+  const removeAiFilter = (field) => {
+    const next = { ...aiFilters };
+    delete next[field];
+    setAiFilters(next);
+    const nextFilters = { ...appliedFilters };
+    if (field === 'sort') nextFilters.sort = INITIAL_FILTERS.sort;
+    else nextFilters[field] = '';
+    setAppliedFilters(nextFilters);
+    setDraftFilters(nextFilters);
+    setLoading(true);
     setPage(1);
   };
 
@@ -465,6 +516,19 @@ const CompaniesPage = () => {
           </form>
         </Card>
       ) : null}
+
+      <Card title="Plain-language company search" subtitle="Describe the companies you want to find.">
+        <form onSubmit={handleNaturalSearch} className="space-y-3">
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Input label="Search companies in plain language" className="flex-1" placeholder="Show jewellery companies in Mumbai with high intent" value={naturalQuery} onChange={(event) => setNaturalQuery(event.target.value)} />
+            <div className="sm:self-end"><Button type="submit" loading={naturalLoading}>Search with AI</Button></div>
+          </div>
+          {naturalError ? <ErrorState title="Search failed" message={naturalError} /> : null}
+          {Object.entries(aiFilters).length ? <div className="flex flex-wrap gap-2" aria-label="Interpreted search filters">
+            {Object.entries(aiFilters).map(([field, value]) => <button key={field} type="button" onClick={() => removeAiFilter(field)} className="rounded-full border border-cyan-300/20 bg-cyan-400/10 px-3 py-1 text-xs text-cyan-100">{field}: {value} ×</button>)}
+          </div> : null}
+        </form>
+      </Card>
 
       <Card title="Search & filters">
         <form onSubmit={handleApplyFilters} className="space-y-4">

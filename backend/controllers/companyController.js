@@ -75,6 +75,7 @@ const deleteCompany = async (req, res) => {
 };
 
 module.exports = {
+  serializeCompany,
   getCompanies,
   getCompanyById,
   createCompany,

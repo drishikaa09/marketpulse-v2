@@ -5,6 +5,7 @@ import { getLeadsRequest } from '../api/leadsApi';
 import {
   createTaskRequest,
   deleteTaskRequest,
+  getTaskRequest,
   getTasksRequest,
   updateTaskRequest,
   updateTaskStatusRequest,
@@ -80,6 +81,7 @@ const TasksPage = () => {
 
   const prefillCompanyId = searchParams.get('companyId') || '';
   const prefillLeadId = searchParams.get('leadId') || '';
+  const notificationTaskId = searchParams.get('taskId') || '';
   const shouldOpenPrefill = Boolean(
     prefillCompanyId || prefillLeadId || searchParams.get('new') === '1'
   );
@@ -89,6 +91,8 @@ const TasksPage = () => {
   const [page, setPage] = useState(1);
 
   const [tasks, setTasks] = useState([]);
+  const [notificationTask, setNotificationTask] = useState(null);
+  const [notificationTaskError, setNotificationTaskError] = useState('');
   const [pagination, setPagination] = useState({
     page: 1,
     limit: 10,
@@ -123,6 +127,21 @@ const TasksPage = () => {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [updatingTaskId, setUpdatingTaskId] = useState('');
+
+  useEffect(() => {
+    if (!notificationTaskId) return undefined;
+    let active = true;
+    getTaskRequest(notificationTaskId)
+      .then((task) => {
+        if (active) setNotificationTask(task);
+      })
+      .catch((requestError) => {
+        if (active) setNotificationTaskError(requestError.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [notificationTaskId]);
 
   useEffect(() => {
     let active = true;
@@ -549,6 +568,30 @@ const TasksPage = () => {
 
   return (
     <div className="space-y-5">
+      {notificationTaskError ? (
+        <ErrorState title="Unable to open the linked task" message={notificationTaskError} />
+      ) : notificationTask ? (
+        <Card title={`Task: ${notificationTask.title}`}>
+          <p className="text-sm text-slate-400">
+            Due {formatDateTime(notificationTask.dueDate)} · {STATUS_LABELS[notificationTask.status] || notificationTask.status}
+          </p>
+          {notificationTask.companyId ? (
+            <Link
+              to={`/companies/${notificationTask.companyId}`}
+              className="mt-2 inline-block text-sm text-cyan-200 hover:text-cyan-100"
+            >
+              Open related company
+            </Link>
+          ) : notificationTask.leadId ? (
+            <Link
+              to={`/leads?leadId=${notificationTask.leadId}`}
+              className="mt-2 inline-block text-sm text-cyan-200 hover:text-cyan-100"
+            >
+              Open related lead
+            </Link>
+          ) : null}
+        </Card>
+      ) : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-slate-100">

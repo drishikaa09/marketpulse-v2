@@ -14,6 +14,8 @@ import ActivitiesPage from './pages/ActivitiesPage';
 import CampaignsPage from './pages/CampaignsPage';
 import CampaignDetailsPage from './pages/CampaignDetailsPage';
 import TasksPage from './pages/TasksPage';
+import NotificationsPage from './pages/NotificationsPage';
+import { NotificationsProvider } from './context/NotificationsProvider';
 import { ROLES } from './utils/roles';
 
 const LEAD_ROLES = ['admin', 'sales_manager', 'sales_representative'];
@@ -23,7 +25,8 @@ const CAMPAIGN_ROLES = ['admin', 'marketing_manager', 'sales_manager'];
 function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
+      <NotificationsProvider>
+        <BrowserRouter>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
 
@@ -39,6 +42,7 @@ function App() {
             <Route path="/companies/:id" element={<CompanyDetailsPage />} />
             <Route path="/contacts" element={<ContactsPage />} />
             <Route path="/activities" element={<ActivitiesPage />} />
+            <Route path="/notifications" element={<NotificationsPage />} />
             <Route path="/profile" element={<ProfilePage />} />
             <Route
               path="/users"
@@ -84,7 +88,8 @@ function App() {
 
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-      </BrowserRouter>
+        </BrowserRouter>
+      </NotificationsProvider>
     </AuthProvider>
   );
 }

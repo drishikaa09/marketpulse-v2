@@ -57,6 +57,9 @@ const matchesFilter = (company, filter = {}) => {
   if (filter.status !== undefined && company.status !== filter.status) {
     return false;
   }
+  if (filter.intentScore && company.intentScore < filter.intentScore.$gte) {
+    return false;
+  }
   return true;
 };
 
@@ -704,6 +707,13 @@ test('company list supports pagination, regex-escaped search, filters, sorting, 
     filterBody.data.map((c) => c.name),
     ['Beta Diamonds']
   );
+
+  const minIntentRes = await request(`${api.url}?minIntentScore=70`, { token });
+  assert.equal(minIntentRes.status, 200);
+  assert.deepEqual((await minIntentRes.json()).data.map((c) => c.name), ['Beta Diamonds']);
+  for (const invalidScore of ['-1', '101', '1.5', 'high']) {
+    assert.equal((await request(`${api.url}?minIntentScore=${invalidScore}`, { token })).status, 400);
+  }
 
   // Sorting: intentScore desc, annualRevenue asc
   const sortIntentRes = await request(`${api.url}?sortBy=intentScore&order=desc`, { token });

@@ -1,6 +1,8 @@
 const mongoose = require('mongoose');
 const { Activity, ACTIVITY_EVENT_TYPES } = require('../models/Activity');
 const { Company } = require('../models/Company');
+const { User } = require('../models/User');
+const notificationService = require('./notificationService');
 
 const EVENT_POINTS = Object.freeze({
   homepage_visit: 5,
@@ -26,6 +28,33 @@ const recomputeCompanyIntent = async (company) => {
   company.intentScore = Math.min(100, result ? result.points : 0);
   await company.save();
   return company.intentScore;
+};
+
+const notifyHighIntentCrossing = async (company) => {
+  if (mongoose.connection.readyState !== 1) {
+    if (!process.env.NODE_TEST_CONTEXT) {
+      console.error('Failed to notify users about high company intent: MongoDB is not connected');
+    }
+    return;
+  }
+  const recipients = [];
+  if (company.assignedTo) recipients.push(company.assignedTo);
+  try {
+    const managers = await User.find({ role: 'sales_manager', isActive: true }).select('_id');
+    recipients.push(...managers.map((manager) => manager._id));
+    for (const userId of new Set(recipients.map(String))) {
+      await notificationService.createNotification({
+        userId,
+        type: 'high_intent_company',
+        title: 'High-intent company',
+        message: `${company.name} has reached a high intent score.`,
+        entityType: 'company',
+        entityId: company._id,
+      });
+    }
+  } catch (error) {
+    console.error('Failed to notify users about high company intent:', error);
+  }
 };
 
 const recordActivity = async (body) => {
@@ -102,7 +131,11 @@ const recordActivity = async (body) => {
     throw error;
   }
 
-  await recomputeCompanyIntent(company);
+  const previousIntentScore = company.intentScore;
+  const intentScore = await recomputeCompanyIntent(company);
+  if (previousIntentScore < 70 && intentScore >= 70) {
+    await notifyHighIntentCrossing(company);
+  }
   return { duplicate: false, activity };
 };
 
@@ -110,4 +143,5 @@ module.exports = {
   EVENT_POINTS,
   recordActivity,
   recomputeCompanyIntent,
+  notifyHighIntentCrossing,
 };

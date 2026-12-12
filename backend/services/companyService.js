@@ -266,6 +266,16 @@ const parseListQuery = (query = {}) => {
     filter.status = query.status;
   }
 
+  if (query.minIntentScore !== undefined) {
+    if (
+      typeof query.minIntentScore !== 'string' ||
+      !/^(?:0|[1-9]\d?|100)$/.test(query.minIntentScore)
+    ) {
+      throw createHttpError(400, 'minIntentScore must be an integer from 0 to 100');
+    }
+    filter.intentScore = { $gte: Number(query.minIntentScore) };
+  }
+
   const sortFieldInput = query.sortBy !== undefined ? query.sortBy : query.sort;
   const sortBy = sortFieldInput === undefined ? 'createdAt' : sortFieldInput;
   if (typeof sortBy !== 'string' || !ALLOWED_SORT_FIELDS.includes(sortBy)) {
@@ -289,8 +299,9 @@ const parseListQuery = (query = {}) => {
   };
 };
 
-const listCompanies = async (query) => {
+const listCompanies = async (query, options = {}) => {
   const { filter, sort, page, limit, skip } = parseListQuery(query);
+  if (options.assignedTo) filter.assignedTo = options.assignedTo;
   const [companies, total] = await Promise.all([
     Company.find(filter).sort(sort).skip(skip).limit(limit),
     Company.countDocuments(filter),

@@ -52,6 +52,9 @@ const taskSchema = new mongoose.Schema(
     completedAt: {
       type: Date,
     },
+    dueSoonNotifiedAt: {
+      type: Date,
+    },
   },
   {
     timestamps: true,

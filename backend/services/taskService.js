@@ -3,6 +3,7 @@ const { Company } = require('../models/Company');
 const { Lead } = require('../models/Lead');
 const { Task, TASK_STATUSES } = require('../models/Task');
 const { User } = require('../models/User');
+const notificationService = require('./notificationService');
 
 const TASK_ROLES = Object.freeze([
   'admin',
@@ -399,7 +400,18 @@ const createTask = async (body, user, now = new Date()) => {
     createdBy: user._id,
     ...(data.status === 'completed' ? { completedAt: now } : {}),
   });
-  return task.save();
+  const savedTask = await task.save();
+  if (String(savedTask.assignedTo) !== String(user._id)) {
+    await notificationService.createNotification({
+      userId: savedTask.assignedTo,
+      type: 'task_assigned',
+      title: 'Task assigned',
+      message: `You were assigned "${savedTask.title}".`,
+      entityType: 'task',
+      entityId: savedTask._id,
+    });
+  }
+  return savedTask;
 };
 
 const getTaskById = async (id, user) => {
@@ -417,6 +429,7 @@ const getTaskById = async (id, user) => {
 
 const updateTask = async (id, body, user, now = new Date()) => {
   const task = await getTaskById(id, user);
+  const previousAssignee = String(task.assignedTo);
   const updates = await validateTaskPayload(body, user, { isCreate: false });
 
   for (const field of ALLOWED_MUTATION_FIELDS) {
@@ -430,7 +443,21 @@ const updateTask = async (id, body, user, now = new Date()) => {
       updates.status === 'completed' ? task.completedAt || now : undefined;
   }
 
-  return task.save();
+  const savedTask = await task.save();
+  if (
+    String(savedTask.assignedTo) !== previousAssignee &&
+    String(savedTask.assignedTo) !== String(user._id)
+  ) {
+    await notificationService.createNotification({
+      userId: savedTask.assignedTo,
+      type: 'task_assigned',
+      title: 'Task assigned',
+      message: `You were assigned "${savedTask.title}".`,
+      entityType: 'task',
+      entityId: savedTask._id,
+    });
+  }
+  return savedTask;
 };
 
 const updateTaskStatus = async (id, body, user, now = new Date()) => {
