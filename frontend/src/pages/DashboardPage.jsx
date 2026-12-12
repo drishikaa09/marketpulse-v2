@@ -133,11 +133,9 @@ const DashboardPage = () => {
     ['activeLeads', 'Active leads', numberFormatter.format(openLeadCount)],
     ['revenuePipeline', 'Revenue pipeline', currencyFormatter.format(metrics.revenuePipeline)],
     ['conversionRate', 'Conversion rate', `${Number(metrics.conversionRate).toFixed(1)}%`],
+    ['activeCampaigns', 'Active campaigns', numberFormatter.format(metrics.activeCampaigns)],
   ].filter(([key]) => {
     if (key === 'activeLeads') return Object.prototype.hasOwnProperty.call(charts, 'leadsByStatus');
-    if (key === 'revenuePipeline' || key === 'conversionRate') {
-      return Object.prototype.hasOwnProperty.call(metrics, key);
-    }
     return Object.prototype.hasOwnProperty.call(metrics, key);
   });
 
@@ -165,6 +163,17 @@ const DashboardPage = () => {
 
   const highIntentCompanies = Array.isArray(charts.highIntentCompanies)
     ? charts.highIntentCompanies
+    : [];
+
+  const hasCampaignPerformance = Object.prototype.hasOwnProperty.call(
+    charts,
+    'campaignPerformance'
+  );
+  const campaignPerformanceData = Array.isArray(charts.campaignPerformance)
+    ? charts.campaignPerformance.map((item) => ({
+        ...item,
+        label: truncateLabel(item.name),
+      }))
     : [];
 
   const highIntentColumns = [
@@ -224,7 +233,7 @@ const DashboardPage = () => {
       </div>
 
       {metricCards.length > 0 ? (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
           {metricCards.map(([key, label, value]) => (
             <Card key={key} className="min-w-0">
               <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
@@ -458,7 +467,7 @@ const DashboardPage = () => {
         ) : null}
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className={`grid gap-4 ${hasCampaignPerformance ? 'xl:grid-cols-2' : ''}`}>
         <Card
           title="High-intent companies"
           subtitle={`${highIntentCompanies.length} ${highIntentCompanies.length === 1 ? 'company' : 'companies'}`}
@@ -477,12 +486,67 @@ const DashboardPage = () => {
           )}
         </Card>
 
-        <Card title="Campaign performance" subtitle="Campaign analytics">
-          <EmptyState
-            title="Campaigns are not enabled yet"
-            description="Campaign performance will appear when campaigns are available."
-          />
-        </Card>
+        {hasCampaignPerformance ? (
+          <Card title="Campaign performance" subtitle="Recent non-archived campaigns">
+            {campaignPerformanceData.length === 0 ? (
+              <ChartEmpty title="No campaign performance data" />
+            ) : (
+              <div className="h-64">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={campaignPerformanceData}
+                    margin={{ top: 8, right: 8, bottom: 8, left: 0 }}
+                  >
+                    <CartesianGrid stroke="rgba(120,170,255,.10)" vertical={false} />
+                    <XAxis
+                      dataKey="label"
+                      tick={{ fill: '#91A2B7', fontSize: 11 }}
+                      axisLine={false}
+                      tickLine={false}
+                      interval={0}
+                    />
+                    <YAxis
+                      allowDecimals={false}
+                      tickFormatter={(value) => numberFormatter.format(value)}
+                      tick={{ fill: '#91A2B7', fontSize: 12 }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <Tooltip
+                      formatter={(value) => numberFormatter.format(value)}
+                      labelFormatter={(_, payload) =>
+                        payload?.[0]?.payload?.name || 'Campaign'
+                      }
+                      contentStyle={{ borderRadius: 6, borderColor: 'rgba(120,170,255,.18)', background: '#101B2B', color: '#F1F5FA', fontSize: 12 }}
+                    />
+                    <Legend wrapperStyle={{ fontSize: 12 }} />
+                    <Bar
+                      dataKey="targetedCompanies"
+                      name="Targeted"
+                      fill={COLORS.secondary}
+                      radius={[3, 3, 0, 0]}
+                      isAnimationActive={false}
+                    />
+                    <Bar
+                      dataKey="enquiries"
+                      name="Enquiries"
+                      fill={COLORS.primary}
+                      radius={[3, 3, 0, 0]}
+                      isAnimationActive={false}
+                    />
+                    <Bar
+                      dataKey="convertedLeads"
+                      name="Converted"
+                      fill={COLORS.accent}
+                      radius={[3, 3, 0, 0]}
+                      isAnimationActive={false}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </Card>
+        ) : null}
       </div>
     </div>
   );

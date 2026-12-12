@@ -21,6 +21,7 @@ import {
   Table,
 } from '../components/ui';
 import { useAuth } from '../context/authContext';
+import { canAccessTasks } from '../utils/roles';
 
 const STATUS_OPTIONS = [
   { value: 'prospect', label: 'Prospect' },
@@ -62,6 +63,7 @@ const CompanyDetailsPage = () => {
   const { user } = useAuth();
   const canEdit = user?.role === 'admin' || user?.role === 'sales_manager';
   const canArchive = user?.role === 'admin';
+  const canCreateTask = canAccessTasks(user?.role);
 
   const [company, setCompany] = useState(null);
   const [intent, setIntent] = useState(null);
@@ -253,8 +255,16 @@ const CompanyDetailsPage = () => {
             {company.industry || 'Industry not set'} · {company.location || 'Location not set'}
           </p>
         </div>
-        {canEdit || canArchive ? (
-          <div className="flex gap-2">
+        {canEdit || canArchive || canCreateTask ? (
+          <div className="flex flex-wrap gap-2">
+            {canCreateTask ? (
+              <Button
+                variant="secondary"
+                onClick={() => navigate(`/tasks?companyId=${company.id}`)}
+              >
+                Add task
+              </Button>
+            ) : null}
             {canEdit ? (
               <Button
                 variant="secondary"

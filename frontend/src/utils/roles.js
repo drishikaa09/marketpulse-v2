@@ -23,3 +23,15 @@ export const canAccessContacts = (role) => ROLES.includes(role);
 
 export const canAccessLeads = (role) =>
   role === 'admin' || role === 'sales_manager' || role === 'sales_representative';
+
+export const canAccessCampaigns = (role) =>
+  role === 'admin' || role === 'marketing_manager' || role === 'sales_manager';
+
+export const canManageCampaigns = (role) =>
+  role === 'admin' || role === 'marketing_manager';
+
+export const canAccessTasks = (role) =>
+  role === 'admin' || role === 'sales_manager' || role === 'sales_representative';
+
+export const canAssignTasks = (role) =>
+  role === 'admin' || role === 'sales_manager';

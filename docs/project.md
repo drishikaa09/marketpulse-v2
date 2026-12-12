@@ -146,8 +146,9 @@ Implementation decisions already made:
 | 7A — Docker | Pending |
 | 7B — CI/CD | Pending |
 | 7C — Deployment | Pending |
-| Post-drive — Campaigns | Implemented (Segment 8A); automated backend tests passing |
-| Post-drive — Tasks and notifications | Deferred |
+| Post-drive — Campaigns | Implemented (backend + frontend + dashboard integration); backend tests, lint and build passing |
+| Post-drive — Tasks | Implemented (backend + frontend); backend tests, lint and build passing |
+| Post-drive — Notifications | Deferred |
 | Post-drive — Socket.IO | Deferred |
 | Post-drive — AI extensions | Deferred |
 
@@ -196,6 +197,16 @@ Implementation decisions already made:
 - Roles & safety: `sales_representative` gets `403` on all campaign endpoints; `sales_manager` is read-only; `createdBy`, `isArchived`, `_id`, and timestamps are rejected (`400`) on writes; `DELETE /api/campaigns/:id` soft-archives (`isArchived: true`); adding companies to `completed` or archived campaigns returns `409`; `POST .../companies` is idempotent (`added`, `skipped`).
 - Analytics: `totalTargetedCompanies` (`CampaignAccount`), `totalContactsTargeted` (contacts at targeted companies), `enquiries` (`contact_form_submission` activities between `startDate` and `min(endDate end-of-day UTC, now)`), `convertedLeads` (`converted` leads at targeted companies), `conversionRate` (% of distinct targeted companies with >= 1 converted lead, `0` when none targeted).
 - Dashboard integration: `metrics.activeCampaigns` and `charts.campaignPerformance` (up to 6 newest non-archived in-scope campaigns) included for `admin`, `sales_manager`, and `marketing_manager`; omitted for `sales_representative`.
+
+## Tasks
+| Method | Path | Access |
+|---|---|---|
+| GET / POST | `/api/tasks` | `admin`, `sales_manager`, `sales_representative` (own tasks; `marketing_manager` gets `403`) |
+| GET / PUT / DELETE | `/api/tasks/:id` | `admin`, `sales_manager`, `sales_representative` (own tasks) |
+| PATCH | `/api/tasks/:id/status` | `admin`, `sales_manager`, `sales_representative` (own tasks) |
+
+- Model & status: `title`, `dueDate`, `assignedTo` (active `sales_representative`), server-set `createdBy`, optional `description`, `companyId`, `leadId`, and `completedAt`; stored `status` is `pending | in_progress | completed`, computed API `status` is `overdue` when `pending`/`in_progress` and `dueDate` is in the past; `GET /api/tasks` filters by `status` (including `overdue`), `assignedTo` (managers), `companyId`, `leadId`, paginated and sorted by `dueDate`.
+- Scoping & UI: reps can create/manage tasks only for themselves and assigned companies/leads; protected/unknown fields return `400`; `/tasks` provides status tabs, quick status/complete actions, and prefill links from Company Details and Leads.
 
 ## Segment 7A (Backend Gaps)
 - Contacts: added `GET /api/contacts/:id`, `PUT /api/contacts/:id` (`firstName`, `lastName`, `email`, `phone`, `designation` only), `DELETE /api/contacts/:id` (`409` if referenced by a lead), and `search` query on `GET /api/contacts`; reps are scoped to assigned companies and `marketing_manager` is read-only.

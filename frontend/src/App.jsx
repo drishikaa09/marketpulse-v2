@@ -11,9 +11,14 @@ import CompanyDetailsPage from './pages/CompanyDetailsPage';
 import ProfilePage from './pages/ProfilePage';
 import UsersPage from './pages/UsersPage';
 import ActivitiesPage from './pages/ActivitiesPage';
+import CampaignsPage from './pages/CampaignsPage';
+import CampaignDetailsPage from './pages/CampaignDetailsPage';
+import TasksPage from './pages/TasksPage';
 import { ROLES } from './utils/roles';
 
 const LEAD_ROLES = ['admin', 'sales_manager', 'sales_representative'];
+const TASK_ROLES = ['admin', 'sales_manager', 'sales_representative'];
+const CAMPAIGN_ROLES = ['admin', 'marketing_manager', 'sales_manager'];
 
 function App() {
   return (
@@ -48,6 +53,30 @@ function App() {
               element={
                 <ProtectedRoute allowedRoles={LEAD_ROLES}>
                   <LeadsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/tasks"
+              element={
+                <ProtectedRoute allowedRoles={TASK_ROLES}>
+                  <TasksPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/campaigns"
+              element={
+                <ProtectedRoute allowedRoles={CAMPAIGN_ROLES}>
+                  <CampaignsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/campaigns/:id"
+              element={
+                <ProtectedRoute allowedRoles={CAMPAIGN_ROLES}>
+                  <CampaignDetailsPage />
                 </ProtectedRoute>
               }
             />

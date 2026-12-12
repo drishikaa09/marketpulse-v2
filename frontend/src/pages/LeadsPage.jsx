@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { getCompaniesRequest } from '../api/companiesApi';
 import { getContactsRequest } from '../api/contactsApi';
 import {
@@ -44,6 +45,7 @@ const INITIAL_CREATE = {
 
 const LeadsPage = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const canCreate = ['admin', 'sales_manager', 'sales_representative'].includes(user?.role);
   const canAssign = user?.role === 'admin' || user?.role === 'sales_manager';
 
@@ -518,6 +520,15 @@ const LeadsPage = () => {
                         setNoteSuccess('');
                       }}>
                         Add note
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() =>
+                          navigate(`/tasks?companyId=${lead.companyId}&leadId=${lead.id}`)
+                        }
+                      >
+                        Add task
                       </Button>
                         </>
                       ) : null}

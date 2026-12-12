@@ -66,7 +66,9 @@ This is an educational implementation of the core ideas behind account-based mar
 | 6 - Frontend | Blue Obsidian dashboard and application UI implemented across auth, shell, analytics, companies, contacts, leads, activities, users and profile; lint and build passing (browser/live verification pending) |
 | Profile and user management frontend | Implemented; lint and build passing |
 | 7 - Docker, CI/CD and deployment | Pending |
-| Campaigns, tasks, notifications, Socket.IO, AI extensions | Deferred until after the core freeze |
+| Campaigns | Implemented (backend + `/campaigns`, `/campaigns/:id`, and dashboard `activeCampaigns` / `campaignPerformance` UI); backend tests, lint and build passing (browser verification pending) |
+| Tasks | Implemented (backend `/api/tasks` + `/tasks` UI with quick-add links on Company Details and Leads); backend tests, lint and build passing (browser verification pending) |
+| Notifications, Socket.IO, AI extensions | Deferred until after the core freeze |
 
 Core freeze date: **13 December 2026**.
 
@@ -112,11 +114,11 @@ frontend/
 ├── .env.example   # optional VITE_API_BASE_URL override
 ├── vite.config.js # Vite + Tailwind CSS + /api dev proxy to http://localhost:5000
 └── src/
-    ├── api/       # Axios client, auth and company API modules
+    ├── api/       # Axios client, auth, campaign, company, contact, lead, task, and user API modules
     ├── components/# Layout, ProtectedRoute, and reusable UI primitives
     ├── context/   # AuthContext and AuthProvider
-    ├── pages/     # LoginPage, CompaniesPage, ContactsPage, LeadsPage
-    └── utils/     # localStorage auth helpers and role guards
+    ├── pages/     # Dashboard, Companies, Contacts, Leads, Campaigns, Tasks, Activities, Users, Profile, Login
+    └── utils/     # localStorage auth helpers, lead statuses, and role guards
 ```
 
 ### Principles
@@ -322,11 +324,24 @@ Lead updates cannot change `companyId`, `assignedTo`, or `createdBy`; changing a
 | DELETE | `/api/campaigns/:id/companies/:companyId` | Remove a company from a campaign | Admin, Marketing Manager (own) | 200, 400, 401, 403, 404 |
 | GET | `/api/campaigns/:id/analytics` | Aggregation metrics (`totalTargetedCompanies`, `totalContactsTargeted`, `enquiries`, `convertedLeads`, `conversionRate`) | Admin, Sales Manager, Marketing Manager (own) | 200, 400, 401, 403, 404 |
 
+### Tasks
+
+| Method | Endpoint | Description | Access | Status codes |
+|---|---|---|---|---|
+| GET | `/api/tasks` | List tasks (`status=pending\|in_progress\|completed\|overdue`, `assignedTo`, `companyId`, `leadId`, `page`, `limit`; sorted by `dueDate`) | Admin, Sales Manager, Sales Representative (own) | 200, 400, 401, 403 |
+| POST | `/api/tasks` | Create a task (`createdBy` server-set; `assignedTo` must be an active `sales_representative`) | Admin, Sales Manager, Sales Representative (self + assigned company/lead) | 201, 400, 401, 403, 404 |
+| GET | `/api/tasks/:id` | Get one task by ID | Admin, Sales Manager, Sales Representative (own) | 200, 400, 401, 403, 404 |
+| PUT | `/api/tasks/:id` | Update whitelisted task fields (`createdBy` protected) | Admin, Sales Manager, Sales Representative (own) | 200, 400, 401, 403, 404 |
+| PATCH | `/api/tasks/:id/status` | Update stored status (`pending`, `in_progress`, `completed`; manages `completedAt`) | Admin, Sales Manager, Sales Representative (own) | 200, 400, 401, 403, 404 |
+| DELETE | `/api/tasks/:id` | Delete a task | Admin, Sales Manager, Sales Representative (own) | 200, 400, 401, 403, 404 |
+
+Tasks return a computed `status` of `overdue` when `pending` or `in_progress` with `dueDate` in the past. Marketing managers receive `403` on all task endpoints.
+
 ---
 
 ## Database Overview
 
-The design defines nine collections. Users, Companies, Contacts, Leads, Activities, Campaigns, and CampaignAccounts currently have Mongoose schemas; the remaining collections are planned.
+The design defines nine collections. Users, Companies, Contacts, Leads, Activities, Campaigns, CampaignAccounts, and Tasks currently have Mongoose schemas; Notifications is planned.
 
 | Collection | Purpose |
 |---|---|
@@ -391,7 +406,7 @@ Intent is calculated on the backend from recorded activities. The score is recom
 - Starting the API with `npm start` requires valid `MONGO_URI` and `JWT_SECRET` values in `backend/.env`.
 - Postman collection: `VERIFY: path once exported`.
 
-Automated checks (`npm test`, 31 tests) cover authentication, CORS origin checks, role permissions, user endpoint validation and access control, company CRUD and representative assignment, contact CRUD/search/lead-delete guards and company scoping, lead lifecycle/7-stage statuses/ownership/notes, campaign CRUD/ownership/matching/targeting/analytics, dashboard aggregation and role scoping (including active campaigns and campaign performance), activity tracking-key validation, event deduplication (including unique-index races), scoring and UTC repeated visits, intent breakdown and rep ownership checks, self-service profile/password changes, admin restrictions, and an existing token rejected after account deactivation. Endpoint tests stub database operations; persistence against a live MongoDB instance is not covered.
+Automated checks (`npm test`, 34 tests) cover authentication, CORS origin checks, role permissions, user endpoint validation and access control, company CRUD and representative assignment, contact CRUD/search/lead-delete guards and company scoping, lead lifecycle/7-stage statuses/ownership/notes, campaign CRUD/ownership/matching/targeting/analytics, task CRUD/role scoping/protected fields/overdue computation/status filters, dashboard aggregation and role scoping (including active campaigns and campaign performance), activity tracking-key validation, event deduplication (including unique-index races), scoring and UTC repeated visits, intent breakdown and rep ownership checks, self-service profile/password changes, admin restrictions, and an existing token rejected after account deactivation. Endpoint tests stub database operations; persistence against a live MongoDB instance is not covered.
 
 ---
 

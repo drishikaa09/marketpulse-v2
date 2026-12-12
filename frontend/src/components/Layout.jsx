@@ -2,18 +2,22 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/authContext';
 import {
+  canAccessCampaigns,
   canAccessCompanies,
   canAccessContacts,
   canAccessLeads,
+  canAccessTasks,
   formatRoleLabel,
 } from '../utils/roles';
 import { Link } from 'react-router-dom';
 import {
   Activity,
   Building2,
+  CheckSquare,
   ChevronLeft,
   ChevronRight,
   LayoutDashboard,
+  Megaphone,
   Menu,
   Settings,
   Target,
@@ -45,6 +49,8 @@ const Layout = () => {
     canAccessCompanies(user?.role) && { to: '/companies', label: 'Companies', icon: Building2 },
     canAccessContacts(user?.role) && { to: '/contacts', label: 'Contacts', icon: Users },
     canAccessLeads(user?.role) && { to: '/leads', label: 'Leads', icon: Target },
+    canAccessTasks(user?.role) && { to: '/tasks', label: 'Tasks', icon: CheckSquare },
+    canAccessCampaigns(user?.role) && { to: '/campaigns', label: 'Campaigns', icon: Megaphone },
     { to: '/activities', label: 'Activities', icon: Activity },
     user?.role === 'admin' && { to: '/users', label: 'Users', icon: UserCog },
     { to: '/profile', label: 'Settings', icon: Settings },
@@ -57,7 +63,11 @@ const Layout = () => {
 
   const currentLabel =
     navItems.find((item) => item.to === location.pathname)?.label ||
-    (location.pathname.startsWith('/companies/') ? 'Company details' : 'MarketPulse');
+    (location.pathname.startsWith('/companies/')
+      ? 'Company details'
+      : location.pathname.startsWith('/campaigns/')
+        ? 'Campaign details'
+        : 'MarketPulse');
 
   return (
     <div className="relative min-h-screen bg-[var(--mp-bg)] text-slate-100 lg:flex">
