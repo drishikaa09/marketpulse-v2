@@ -3,6 +3,10 @@ const { Company } = require('../models/Company');
 const { Contact } = require('../models/Contact');
 const { Lead, LEAD_STATUSES } = require('../models/Lead');
 const { User } = require('../models/User');
+const { Campaign } = require('../models/Campaign');
+const { CampaignAccount } = require('../models/CampaignAccount');
+const campaignService = require('./campaignService');
+const notificationService = require('./notificationService');
 
 const createHttpError = (statusCode, message) => {
   const error = new Error(message);
@@ -96,6 +100,69 @@ const assertLeadAccess = (lead, user) => {
   }
 };
 
+const notifyLeadAssignee = async (lead, userId, type, title, message) => {
+  if (!lead.assignedTo || String(lead.assignedTo) === String(userId)) return;
+  await notificationService.createNotification({
+    userId: lead.assignedTo,
+    type,
+    title,
+    message,
+    entityType: 'lead',
+    entityId: lead._id,
+  });
+};
+
+const notifyCampaignGoalsReached = async (lead) => {
+  try {
+    const links = await CampaignAccount.find({ companyId: lead.companyId });
+    if (!links.length) return;
+    const campaigns = await Campaign.find({
+      _id: { $in: links.map((link) => link.campaignId) },
+      status: 'active',
+      isArchived: false,
+      goalConvertedLeads: { $exists: true },
+      $or: [
+        { targetReachedNotifiedAt: { $exists: false } },
+        { targetReachedNotifiedAt: null },
+      ],
+    });
+    for (const campaign of campaigns) {
+      const analytics = await campaignService.computeCampaignAnalytics(campaign);
+      if (analytics.convertedLeads < campaign.goalConvertedLeads) continue;
+      await notificationService.createNotification({
+        userId: campaign.createdBy,
+        type: 'campaign_target_reached',
+        title: 'Campaign target reached',
+        message: `${campaign.name} reached its converted-lead goal.`,
+        entityType: 'campaign',
+        entityId: campaign._id,
+      });
+      campaign.targetReachedNotifiedAt = new Date();
+      try {
+        await campaign.save();
+      } catch (error) {
+        console.error('Failed to mark campaign target notification:', error);
+      }
+    }
+  } catch (error) {
+    console.error('Failed to check campaign conversion goals:', error);
+  }
+};
+
+const handleLeadStatusChange = async (lead, previousStatus, user) => {
+  if (previousStatus === lead.status) return;
+  await notifyLeadAssignee(
+    lead,
+    user._id,
+    'lead_status_changed',
+    'Lead status changed',
+    `A lead assigned to you moved to ${lead.status.replace('_', ' ')}.`
+  );
+  if (lead.status === 'converted') {
+    await notifyCampaignGoalsReached(lead);
+  }
+};
+
 const listLeads = async (query, user) => {
   const allowedFilters = ['companyId', 'status', 'assignedTo'];
   if (Object.keys(query).some((field) => !allowedFilters.includes(field))) {
@@ -176,7 +243,18 @@ const createLead = async (body, user) => {
     ...(assignedTo !== undefined ? { assignedTo } : {}),
     createdBy: user._id,
   });
-  return lead.save();
+  const savedLead = await lead.save();
+  await notifyLeadAssignee(
+    savedLead,
+    user._id,
+    'lead_assigned',
+    'Lead assigned',
+    'A lead has been assigned to you.'
+  );
+  if (savedLead.status === 'converted') {
+    await notifyCampaignGoalsReached(savedLead);
+  }
+  return savedLead;
 };
 
 const updateLead = async (id, body, user) => {
@@ -197,6 +275,7 @@ const updateLead = async (id, body, user) => {
   assertLeadAccess(lead, user);
 
   const company = await getCompany(String(lead.companyId));
+  const previousStatus = lead.status;
   const hasContactId = Object.prototype.hasOwnProperty.call(body, 'contactId');
   const nextContactId = hasContactId ? body.contactId : lead.contactId;
   if (nextContactId !== undefined && nextContactId !== null) {
@@ -215,7 +294,9 @@ const updateLead = async (id, body, user) => {
   if (body.status !== undefined) lead.status = body.status;
   if (body.value !== undefined) lead.value = body.value;
 
-  return lead.save();
+  const savedLead = await lead.save();
+  await handleLeadStatusChange(savedLead, previousStatus, user);
+  return savedLead;
 };
 
 const updateLeadStatus = async (id, body, user) => {
@@ -233,8 +314,11 @@ const updateLeadStatus = async (id, body, user) => {
     throw createHttpError(404, 'Lead not found');
   }
   assertLeadAccess(lead, user);
+  const previousStatus = lead.status;
   lead.status = body.status;
-  return lead.save();
+  const savedLead = await lead.save();
+  await handleLeadStatusChange(savedLead, previousStatus, user);
+  return savedLead;
 };
 
 const addLeadNote = async (id, body, user) => {
@@ -266,4 +350,7 @@ module.exports = {
   updateLead,
   updateLeadStatus,
   addLeadNote,
+  notifyLeadAssignee,
+  notifyCampaignGoalsReached,
+  handleLeadStatusChange,
 };

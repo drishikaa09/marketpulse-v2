@@ -587,12 +587,20 @@ test('assigned representatives update status and add authored notes; managers ca
     (
       await request(`${api.urls.leads}/${lead.id}`, {
         method: 'PUT',
-        token: api.tokens[rep.email],
-        body: { assignedTo: otherRep.id },
+        token: api.tokens[admin.email],
+        body: { companyId: company.id },
       })
     ).status,
     400
   );
+  for (const user of [admin, manager, rep]) {
+    const ownerUpdate = await request(`${api.urls.leads}/${lead.id}`, {
+      method: 'PUT',
+      token: api.tokens[user.email],
+      body: { assignedTo: otherRep.id },
+    });
+    assert.equal(ownerUpdate.status, 400, `${user.role} cannot update lead ownership`);
+  }
   assert.equal(
     (
       await request(`${api.urls.leads}/${lead.id}`, {
