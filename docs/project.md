@@ -146,7 +146,7 @@ Implementation decisions already made:
 | 7A — Docker | Pending |
 | 7B — CI/CD | Pending |
 | 7C — Deployment | Pending |
-| Post-drive — Campaigns | Deferred |
+| Post-drive — Campaigns | Implemented (Segment 8A); automated backend tests passing |
 | Post-drive — Tasks and notifications | Deferred |
 | Post-drive — Socket.IO | Deferred |
 | Post-drive — AI extensions | Deferred |
@@ -182,7 +182,20 @@ Implementation decisions already made:
 - `metrics` contains company, contact, lead, intent, pipeline, conversion, and campaign totals.
 - `charts` contains status, industry, monthly generation, high-intent company, sales-rep performance, and campaign performance arrays.
 - Lead status chart zero-fills all seven statuses accepted by the Lead model.
-- Archived companies are excluded. Campaign analytics are zero/empty until campaigns exist.
+- Archived companies are excluded. Campaign metrics and performance arrays are populated from non-archived campaigns in role scope (omitted for `sales_representative`).
+
+## Campaigns (Segment 8A)
+| Method | Path | Access |
+|---|---|---|
+| GET / POST | `/api/campaigns` | Read: `admin`, `sales_manager`, `marketing_manager` (own); Create: `admin`, `marketing_manager` |
+| GET / PUT / DELETE | `/api/campaigns/:id` | Read: `admin`, `sales_manager`, `marketing_manager` (own); Edit/Archive: `admin`, `marketing_manager` (own) |
+| GET | `/api/campaigns/:id/matches` | `admin`, `sales_manager`, `marketing_manager` (own); paginated matches + `alreadyAdded` |
+| GET / POST / DELETE | `/api/campaigns/:id/companies` (`/:companyId` for DELETE) | Read: `admin`, `sales_manager`, `marketing_manager` (own); Add/Remove: `admin`, `marketing_manager` (own) |
+| GET | `/api/campaigns/:id/analytics` | `admin`, `sales_manager`, `marketing_manager` (own) |
+
+- Roles & safety: `sales_representative` gets `403` on all campaign endpoints; `sales_manager` is read-only; `createdBy`, `isArchived`, `_id`, and timestamps are rejected (`400`) on writes; `DELETE /api/campaigns/:id` soft-archives (`isArchived: true`); adding companies to `completed` or archived campaigns returns `409`; `POST .../companies` is idempotent (`added`, `skipped`).
+- Analytics: `totalTargetedCompanies` (`CampaignAccount`), `totalContactsTargeted` (contacts at targeted companies), `enquiries` (`contact_form_submission` activities between `startDate` and `min(endDate end-of-day UTC, now)`), `convertedLeads` (`converted` leads at targeted companies), `conversionRate` (% of distinct targeted companies with >= 1 converted lead, `0` when none targeted).
+- Dashboard integration: `metrics.activeCampaigns` and `charts.campaignPerformance` (up to 6 newest non-archived in-scope campaigns) included for `admin`, `sales_manager`, and `marketing_manager`; omitted for `sales_representative`.
 
 ## Segment 7A (Backend Gaps)
 - Contacts: added `GET /api/contacts/:id`, `PUT /api/contacts/:id` (`firstName`, `lastName`, `email`, `phone`, `designation` only), `DELETE /api/contacts/:id` (`409` if referenced by a lead), and `search` query on `GET /api/contacts`; reps are scoped to assigned companies and `marketing_manager` is read-only.

@@ -1,10 +1,10 @@
 const VARIANT_CLASSES = {
-  neutral: 'bg-slate-100 text-slate-700 border-slate-200',
-  blue: 'bg-sky-50 text-sky-700 border-sky-200',
-  indigo: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-  emerald: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  amber: 'bg-amber-50 text-amber-700 border-amber-200',
-  rose: 'bg-rose-50 text-rose-700 border-rose-200',
+  neutral: 'bg-slate-500/10 text-slate-300 border-slate-400/20',
+  blue: 'bg-sky-400/10 text-sky-300 border-sky-400/20',
+  indigo: 'bg-blue-500/12 text-blue-300 border-blue-400/20',
+  emerald: 'bg-emerald-400/10 text-emerald-300 border-emerald-400/20',
+  amber: 'bg-amber-400/10 text-amber-300 border-amber-400/20',
+  rose: 'bg-red-400/10 text-red-300 border-red-400/20',
 };
 
 const Badge = ({ children, variant = 'neutral', className = '' }) => (

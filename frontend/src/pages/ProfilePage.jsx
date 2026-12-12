@@ -14,8 +14,10 @@ import {
 } from '../components/ui';
 import { useAuth } from '../context/authContext';
 import { formatRoleLabel } from '../utils/roles';
+import { useToast } from '../components/toastContext';
 
 const ProfilePage = () => {
+  const toast = useToast();
   const { user, token, updateUser } = useAuth();
   const [profile, setProfile] = useState(user);
   const [loading, setLoading] = useState(true);
@@ -69,8 +71,10 @@ const ProfilePage = () => {
       setProfile(updated);
       updateUser(updated);
       setProfileSuccess('Profile updated');
+      toast.success('Profile updated');
     } catch (err) {
       setProfileError(err.message || 'Unable to update profile.');
+      toast.error(err.message || 'Unable to update profile.');
     } finally {
       setSaving(false);
     }
@@ -92,8 +96,10 @@ const ProfilePage = () => {
       });
       setPasswordValues({ currentPassword: '', newPassword: '', confirmPassword: '' });
       setPasswordSuccess('Password changed');
+      toast.success('Password changed');
     } catch (err) {
       setPasswordError(err.message || 'Unable to change password.');
+      toast.error(err.message || 'Unable to change password.');
     } finally {
       setSavingPassword(false);
     }

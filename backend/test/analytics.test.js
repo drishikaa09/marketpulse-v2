@@ -1,6 +1,9 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const bcrypt = require('bcryptjs');
+const { Activity } = require('../models/Activity');
+const { Campaign } = require('../models/Campaign');
+const { CampaignAccount } = require('../models/CampaignAccount');
 const { Company } = require('../models/Company');
 const { Contact } = require('../models/Contact');
 const { Lead } = require('../models/Lead');
@@ -61,19 +64,70 @@ const makeLead = ({ companyId, assignedTo, status, value, createdAt }) => {
   return lead;
 };
 
+const makeCampaign = ({
+  name,
+  createdBy,
+  status = 'draft',
+  isArchived = false,
+  startDate,
+  endDate,
+  createdAt = new Date(),
+}) => {
+  const campaign = new Campaign({
+    name,
+    createdBy,
+    status,
+    isArchived,
+    startDate,
+    endDate,
+    createdAt,
+  });
+  campaign.$isNew = false;
+  campaign.$__reset();
+  return campaign;
+};
+
+const makeCampaignAccount = ({ campaignId, companyId, addedBy }) => {
+  const link = new CampaignAccount({ campaignId, companyId, addedBy });
+  link.$isNew = false;
+  link.$__reset();
+  return link;
+};
+
+const makeActivity = ({ companyId, eventId, eventType, occurredAt }) => {
+  const activity = new Activity({ companyId, eventId, eventType, occurredAt, points: 0 });
+  activity.$isNew = false;
+  activity.$__reset();
+  return activity;
+};
+
 const matchesCompany = (company, filter) =>
   (!filter.isArchived || company.isArchived === filter.isArchived) &&
   (!filter.assignedTo || String(company.assignedTo) === String(filter.assignedTo)) &&
   (!filter._id?.$in ||
     filter._id.$in.some((id) => String(id) === String(company._id)));
 
-const startApi = async (t, { users, companies, contacts, leads }) => {
+const startApi = async (
+  t,
+  {
+    users,
+    companies,
+    contacts,
+    leads,
+    campaigns = [],
+    campaignAccounts = [],
+    activities = [],
+  }
+) => {
   const originals = {
     userFindById: User.findById,
     companyAggregate: Company.aggregate,
     contactAggregate: Contact.aggregate,
     leadAggregate: Lead.aggregate,
     userAggregate: User.aggregate,
+    campaignAggregate: Campaign.aggregate,
+    campaignAccountAggregate: CampaignAccount.aggregate,
+    activityAggregate: Activity.aggregate,
   };
 
   const userMap = new Map(users.map((user) => [String(user.id), user]));
@@ -127,6 +181,24 @@ const startApi = async (t, { users, companies, contacts, leads }) => {
 
   Lead.aggregate = async (pipeline) => {
     const match = pipeline[0]?.$match || {};
+    if (match.companyId?.$in) {
+      const targetIds = match.companyId.$in.map(String);
+      const matching = leads.filter(
+        (lead) =>
+          targetIds.includes(String(lead.companyId)) &&
+          (!match.status || lead.status === match.status)
+      );
+      if (matching.length === 0) {
+        return [];
+      }
+      const distinctCompanies = new Set(matching.map((lead) => String(lead.companyId)));
+      return [
+        {
+          convertedLeads: matching.length,
+          convertedCompanyCount: distinctCompanies.size,
+        },
+      ];
+    }
     const rows = leads.filter((lead) =>
       (!match.assignedTo || String(lead.assignedTo) === String(match.assignedTo))
     );
@@ -186,6 +258,55 @@ const startApi = async (t, { users, companies, contacts, leads }) => {
       .filter((user) => user.role === 'sales_representative' && user.isActive)
       .map((user) => ({ _id: user._id, name: user.name }));
 
+  Campaign.aggregate = async (pipeline) => {
+    const match = pipeline[0]?.$match || {};
+    const filtered = campaigns.filter(
+      (campaign) =>
+        (match.isArchived === undefined || campaign.isArchived === match.isArchived) &&
+        (!match.createdBy || String(campaign.createdBy) === String(match.createdBy))
+    );
+    const activeTotal = filtered.filter((campaign) => campaign.status === 'active').length;
+    const recent = [...filtered]
+      .sort((left, right) => new Date(right.createdAt) - new Date(left.createdAt))
+      .slice(0, 6);
+    return [
+      {
+        activeCount: activeTotal ? [{ total: activeTotal }] : [],
+        recent,
+      },
+    ];
+  };
+
+  CampaignAccount.aggregate = async (pipeline) => {
+    const match = pipeline[0]?.$match || {};
+    const filtered = campaignAccounts.filter(
+      (link) => String(link.campaignId) === String(match.campaignId)
+    );
+    if (filtered.length === 0) {
+      return [];
+    }
+    return [
+      {
+        _id: null,
+        companyIds: [...new Set(filtered.map((link) => link.companyId))],
+      },
+    ];
+  };
+
+  Activity.aggregate = async (pipeline) => {
+    const match = pipeline[0]?.$match || {};
+    const targetIds = (match.companyId?.$in || []).map(String);
+    const filtered = activities.filter((activity) => {
+      if (!targetIds.includes(String(activity.companyId))) return false;
+      if (match.eventType && activity.eventType !== match.eventType) return false;
+      const occurredAt = new Date(activity.occurredAt);
+      if (match.occurredAt?.$gte && occurredAt < new Date(match.occurredAt.$gte)) return false;
+      if (match.occurredAt?.$lte && occurredAt > new Date(match.occurredAt.$lte)) return false;
+      return true;
+    });
+    return filtered.length ? [{ total: filtered.length }] : [];
+  };
+
   const server = app.listen(0);
   await new Promise((resolve, reject) => {
     server.once('listening', resolve);
@@ -197,6 +318,9 @@ const startApi = async (t, { users, companies, contacts, leads }) => {
     Contact.aggregate = originals.contactAggregate;
     Lead.aggregate = originals.leadAggregate;
     User.aggregate = originals.userAggregate;
+    Campaign.aggregate = originals.campaignAggregate;
+    CampaignAccount.aggregate = originals.campaignAccountAggregate;
+    Activity.aggregate = originals.activityAggregate;
     await new Promise((resolve) => server.close(resolve));
   });
 
@@ -303,6 +427,8 @@ test('sales representative receives only assigned-company and assigned-lead data
   assert.equal(body.data.charts.highIntentCompanies.length, 1);
   assert.equal(body.data.charts.salesRepPerformance.length, 1);
   assert.equal(body.data.charts.salesRepPerformance[0].name, 'Rep A');
+  assert.equal(Object.prototype.hasOwnProperty.call(body.data.metrics, 'activeCampaigns'), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(body.data.charts, 'campaignPerformance'), false);
 });
 
 test('marketing manager omits lead-related metrics and charts', async (t) => {
@@ -349,4 +475,114 @@ test('dashboard rejects unauthenticated requests', async (t) => {
 
   const response = await request(api.url);
   assert.equal(response.status, 401);
+});
+
+
+test('dashboard reports activeCampaigns and campaignPerformance within role scope', async (t) => {
+  const admin = await createUser('admin', 'camp-dash-admin@example.com', 'Admin');
+  const manager = await createUser('sales_manager', 'camp-dash-sm@example.com', 'SM');
+  const mm1 = await createUser('marketing_manager', 'camp-dash-mm1@example.com', 'MM1');
+  const mm2 = await createUser('marketing_manager', 'camp-dash-mm2@example.com', 'MM2');
+  const rep = await createUser('sales_representative', 'camp-dash-rep@example.com', 'Rep');
+
+  const company1 = makeCompany({ name: 'Jewel 1', assignedTo: rep._id, industry: 'Jewellery' });
+  const company2 = makeCompany({ name: 'Jewel 2', assignedTo: rep._id, industry: 'Jewellery' });
+  const lead1 = makeLead({
+    companyId: company1._id,
+    assignedTo: rep._id,
+    status: 'converted',
+    value: 1000,
+    createdAt: new Date('2026-12-05T00:00:00Z'),
+  });
+
+  const campaigns = [];
+  for (let idx = 1; idx <= 7; idx += 1) {
+    campaigns.push(
+      makeCampaign({
+        name: `Campaign ${idx}`,
+        createdBy: idx % 2 === 0 ? mm1._id : mm2._id,
+        status: idx <= 4 ? 'active' : 'draft',
+        startDate: new Date('2026-12-01T00:00:00Z'),
+        endDate: new Date('2026-12-31T00:00:00Z'),
+        createdAt: new Date(`2026-12-0${idx}T00:00:00Z`),
+      })
+    );
+  }
+  campaigns.push(
+    makeCampaign({
+      name: 'Archived Active',
+      createdBy: mm1._id,
+      status: 'active',
+      isArchived: true,
+      createdAt: new Date('2026-12-09T00:00:00Z'),
+    })
+  );
+
+  // Campaign 7 is newest (created Dec 07, createdBy mm2); Campaign 6 is second newest (mm1)
+  const campaign7 = campaigns[6];
+  const campaign6 = campaigns[5];
+  const campaignAccounts = [
+    makeCampaignAccount({ campaignId: campaign7._id, companyId: company1._id, addedBy: mm2._id }),
+    makeCampaignAccount({ campaignId: campaign7._id, companyId: company2._id, addedBy: mm2._id }),
+    makeCampaignAccount({ campaignId: campaign6._id, companyId: company1._id, addedBy: mm1._id }),
+  ];
+  const activities = [
+    makeActivity({
+      companyId: company1._id,
+      eventId: 'dash-enq-1',
+      eventType: 'contact_form_submission',
+      occurredAt: new Date('2026-12-06T12:00:00Z'),
+    }),
+    makeActivity({
+      companyId: company1._id,
+      eventId: 'dash-visit-ignored',
+      eventType: 'homepage_visit',
+      occurredAt: new Date('2026-12-06T12:00:00Z'),
+    }),
+  ];
+
+  const api = await startApi(t, {
+    users: [admin, manager, mm1, mm2, rep],
+    companies: [company1, company2],
+    contacts: [],
+    leads: [lead1],
+    campaigns,
+    campaignAccounts,
+    activities,
+  });
+
+  // Admin and sales_manager see all 4 non-archived active campaigns & top 6 recent
+  for (const user of [admin, manager]) {
+    const res = await request(api.url, api.tokens[user.email]);
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.data.metrics.activeCampaigns, 4);
+    assert.equal(body.data.charts.campaignPerformance.length, 6);
+    assert.deepEqual(body.data.charts.campaignPerformance[0], {
+      name: 'Campaign 7',
+      targetedCompanies: 2,
+      enquiries: 1,
+      convertedLeads: 1,
+    });
+  }
+
+  // Marketing manager 1 sees only own campaigns (Campaign 2, 4 active -> 2; 3 total non-archived)
+  const mm1Res = await request(api.url, api.tokens[mm1.email]);
+  assert.equal(mm1Res.status, 200);
+  const mm1Body = await mm1Res.json();
+  assert.equal(mm1Body.data.metrics.activeCampaigns, 2);
+  assert.equal(mm1Body.data.charts.campaignPerformance.length, 3);
+  assert.deepEqual(mm1Body.data.charts.campaignPerformance[0], {
+    name: 'Campaign 6',
+    targetedCompanies: 1,
+    enquiries: 1,
+    convertedLeads: 1,
+  });
+
+  // Sales representative omits activeCampaigns and campaignPerformance
+  const repRes = await request(api.url, api.tokens[rep.email]);
+  assert.equal(repRes.status, 200);
+  const repBody = await repRes.json();
+  assert.equal(Object.prototype.hasOwnProperty.call(repBody.data.metrics, 'activeCampaigns'), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(repBody.data.charts, 'campaignPerformance'), false);
 });

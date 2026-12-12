@@ -1,8 +1,10 @@
 const mongoose = require('mongoose');
+const { Campaign } = require('../models/Campaign');
 const { Company } = require('../models/Company');
 const { Contact } = require('../models/Contact');
 const { Lead, LEAD_STATUSES } = require('../models/Lead');
 const { User } = require('../models/User');
+const { computeCampaignAnalytics } = require('./campaignService');
 
 const HIGH_INTENT_THRESHOLD = 70;
 
@@ -200,14 +202,52 @@ const getDashboard = async (user, now = new Date()) => {
       totalCompanies: companyCounts.totalCompanies,
       totalContacts: contactSummary[0]?.totalContacts || 0,
       highIntentAccounts: companyCounts.highIntentAccounts,
-      activeCampaigns: 0,
     },
     charts: {
       companiesByIndustry: topIndustries,
       highIntentCompanies,
-      campaignPerformance: [],
     },
   };
+
+  if (role !== 'sales_representative') {
+    const campaignMatch = { isArchived: false };
+    if (role === 'marketing_manager') {
+      campaignMatch.createdBy = user._id;
+    }
+
+    const [campaignSummary] = await Campaign.aggregate([
+      { $match: campaignMatch },
+      {
+        $facet: {
+          activeCount: [
+            { $match: { status: 'active' } },
+            { $count: 'total' },
+          ],
+          recent: [
+            { $sort: { createdAt: -1 } },
+            { $limit: 6 },
+          ],
+        },
+      },
+    ]);
+
+    const activeCampaigns = campaignSummary?.activeCount?.[0]?.total || 0;
+    const recentCampaigns = campaignSummary?.recent || [];
+    const campaignPerformance = await Promise.all(
+      recentCampaigns.map(async (campaign) => {
+        const stats = await computeCampaignAnalytics(campaign, now);
+        return {
+          name: campaign.name,
+          targetedCompanies: stats.totalTargetedCompanies,
+          enquiries: stats.enquiries,
+          convertedLeads: stats.convertedLeads,
+        };
+      })
+    );
+
+    baseResponse.metrics.activeCampaigns = activeCampaigns;
+    baseResponse.charts.campaignPerformance = campaignPerformance;
+  }
 
   if (role === 'marketing_manager') {
     return baseResponse;

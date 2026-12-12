@@ -5,9 +5,9 @@ const ALIGN_CLASSES = {
 };
 
 const Table = ({ columns = [], rows = [], rowKey = 'id' }) => (
-  <div className="max-h-[calc(100vh-18rem)] overflow-auto">
-    <table className="min-w-full divide-y divide-slate-200 text-sm">
-      <thead className="sticky top-0 z-10 bg-slate-50">
+  <div className="max-h-[calc(100vh-18rem)] overflow-auto rounded-lg border border-[rgba(120,170,255,.08)]">
+    <table className="min-w-full divide-y divide-[rgba(120,170,255,.10)] text-sm tabular-nums">
+      <thead className="sticky top-0 z-10 bg-[#0d1726]/95">
         <tr>
           {columns.map((column) => (
             <th
@@ -20,12 +20,12 @@ const Table = ({ columns = [], rows = [], rowKey = 'id' }) => (
           ))}
         </tr>
       </thead>
-      <tbody className="divide-y divide-slate-100 bg-white">
+      <tbody className="divide-y divide-[rgba(120,170,255,.07)] bg-[#101b2b]/60">
         {rows.map((row, rowIndex) => {
           const key =
             typeof rowKey === 'function' ? rowKey(row, rowIndex) : row[rowKey] ?? rowIndex;
           return (
-            <tr key={key} className="hover:bg-slate-50/70">
+            <tr key={key} className="hover:bg-cyan-400/[0.035]">
               {columns.map((column) => (
                 <td
                   key={column.key}

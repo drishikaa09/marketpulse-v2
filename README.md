@@ -63,7 +63,7 @@ This is an educational implementation of the core ideas behind account-based mar
 | 3 - Activities and intent scoring | Implemented; 14 backend tests passing |
 | 4 - Contacts and leads | Implemented; 6 audit checks passing |
 | 5 - Dashboard analytics | Implemented; automated analytics tests passing |
-| 6 - Frontend | Dashboard, foundation, auth, layout, Companies, company details, Contacts and Leads implemented; lint and build passing (browser/live verification pending) |
+| 6 - Frontend | Blue Obsidian dashboard and application UI implemented across auth, shell, analytics, companies, contacts, leads, activities, users and profile; lint and build passing (browser/live verification pending) |
 | Profile and user management frontend | Implemented; lint and build passing |
 | 7 - Docker, CI/CD and deployment | Pending |
 | Campaigns, tasks, notifications, Socket.IO, AI extensions | Deferred until after the core freeze |
@@ -305,13 +305,28 @@ Lead updates cannot change `companyId`, `assignedTo`, or `createdBy`; changing a
 
 | Method | Endpoint | Description | Access |
 |---|---|---|---|
-| GET | `/api/analytics/dashboard` | Role-scoped dashboard metrics and chart data | Any authenticated role |
+| GET | `/api/analytics/dashboard` | Role-scoped dashboard metrics and chart data (includes `activeCampaigns` and `campaignPerformance` for admin, sales_manager, and marketing_manager) | Any authenticated role |
+
+### Campaigns
+
+| Method | Endpoint | Description | Access | Status codes |
+|---|---|---|---|---|
+| GET | `/api/campaigns` | List campaigns (`status`, `search`, `includeArchived`, `page`, `limit`) | Admin, Sales Manager, Marketing Manager (own) | 200, 400, 401, 403 |
+| POST | `/api/campaigns` | Create a campaign (`draft`\|`active`\|`completed`, `createdBy` server-set) | Admin, Marketing Manager | 201, 400, 401, 403 |
+| GET | `/api/campaigns/:id` | Get one campaign | Admin, Sales Manager, Marketing Manager (own) | 200, 400, 401, 403, 404 |
+| PUT | `/api/campaigns/:id` | Update whitelisted campaign fields | Admin, Marketing Manager (own) | 200, 400, 401, 403, 404 |
+| DELETE | `/api/campaigns/:id` | Archive a campaign (`isArchived: true`) | Admin, Marketing Manager (own) | 200, 400, 401, 403, 404 |
+| GET | `/api/campaigns/:id/matches` | List matching non-archived companies with `alreadyAdded` flag | Admin, Sales Manager, Marketing Manager (own) | 200, 400, 401, 403, 404 |
+| GET | `/api/campaigns/:id/companies` | List targeted companies in a campaign (paginated) | Admin, Sales Manager, Marketing Manager (own) | 200, 400, 401, 403, 404 |
+| POST | `/api/campaigns/:id/companies` | Add `companyIds` or `addAllMatches: true` idempotently (`added`, `skipped`) | Admin, Marketing Manager (own) | 200, 400, 401, 403, 404, 409 |
+| DELETE | `/api/campaigns/:id/companies/:companyId` | Remove a company from a campaign | Admin, Marketing Manager (own) | 200, 400, 401, 403, 404 |
+| GET | `/api/campaigns/:id/analytics` | Aggregation metrics (`totalTargetedCompanies`, `totalContactsTargeted`, `enquiries`, `convertedLeads`, `conversionRate`) | Admin, Sales Manager, Marketing Manager (own) | 200, 400, 401, 403, 404 |
 
 ---
 
 ## Database Overview
 
-The design defines nine collections. Users, Companies, Contacts, Leads, and Activities currently have Mongoose schemas; the remaining collections are planned.
+The design defines nine collections. Users, Companies, Contacts, Leads, Activities, Campaigns, and CampaignAccounts currently have Mongoose schemas; the remaining collections are planned.
 
 | Collection | Purpose |
 |---|---|
@@ -376,7 +391,7 @@ Intent is calculated on the backend from recorded activities. The score is recom
 - Starting the API with `npm start` requires valid `MONGO_URI` and `JWT_SECRET` values in `backend/.env`.
 - Postman collection: `VERIFY: path once exported`.
 
-Automated checks (`npm test`, 26 tests) cover authentication, CORS origin checks, role permissions, user endpoint validation and access control, company CRUD and representative assignment, contact CRUD/search/lead-delete guards and company scoping, lead lifecycle/7-stage statuses/ownership/notes, dashboard aggregation and role scoping, activity tracking-key validation, event deduplication (including unique-index races), scoring and UTC repeated visits, intent breakdown and rep ownership checks, self-service profile/password changes, admin restrictions, and an existing token rejected after account deactivation. Endpoint tests stub database operations; persistence against a live MongoDB instance is not covered.
+Automated checks (`npm test`, 31 tests) cover authentication, CORS origin checks, role permissions, user endpoint validation and access control, company CRUD and representative assignment, contact CRUD/search/lead-delete guards and company scoping, lead lifecycle/7-stage statuses/ownership/notes, campaign CRUD/ownership/matching/targeting/analytics, dashboard aggregation and role scoping (including active campaigns and campaign performance), activity tracking-key validation, event deduplication (including unique-index races), scoring and UTC repeated visits, intent breakdown and rep ownership checks, self-service profile/password changes, admin restrictions, and an existing token rejected after account deactivation. Endpoint tests stub database operations; persistence against a live MongoDB instance is not covered.
 
 ---
 

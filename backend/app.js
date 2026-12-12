@@ -8,6 +8,7 @@ const activityRoutes = require('./routes/activityRoutes');
 const contactRoutes = require('./routes/contactRoutes');
 const leadRoutes = require('./routes/leadRoutes');
 const analyticsRoutes = require('./routes/analyticsRoutes');
+const campaignRoutes = require('./routes/campaignRoutes');
 const { notFound, errorHandler } = require('./middleware/errorMiddleware');
 
 const DEFAULT_CORS_ORIGINS = ['http://localhost:5173'];
@@ -46,6 +47,7 @@ app.use('/api/activities', activityRoutes);
 app.use('/api/contacts', contactRoutes);
 app.use('/api/leads', leadRoutes);
 app.use('/api/analytics', analyticsRoutes);
+app.use('/api/campaigns', campaignRoutes);
 
 app.use(notFound);
 app.use(errorHandler);
