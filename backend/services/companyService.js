@@ -316,13 +316,16 @@ const listCompanies = async (query, options = {}) => {
   };
 };
 
-const getCompanyById = async (id) => {
+const getCompanyById = async (id, options = {}) => {
   if (!isValidObjectId(id)) {
     throw createHttpError(400, 'A valid company ID is required');
   }
 
   const company = await Company.findById(id);
   if (!company) {
+    throw createHttpError(404, 'Company not found');
+  }
+  if (options.assignedTo && String(company.assignedTo) !== String(options.assignedTo)) {
     throw createHttpError(404, 'Company not found');
   }
 

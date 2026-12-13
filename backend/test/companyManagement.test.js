@@ -33,6 +33,9 @@ const makeCompanyDoc = (fields, createdAt = new Date()) => {
 };
 
 const matchesFilter = (company, filter = {}) => {
+  if (filter.assignedTo && String(company.assignedTo) !== String(filter.assignedTo)) {
+    return false;
+  }
   if (filter.isArchived !== undefined && company.isArchived !== filter.isArchived) {
     return false;
   }
@@ -251,6 +254,7 @@ test('company endpoints enforce role-based access control for all roles', async 
     location: 'Mumbai',
     employeeCount: 120,
     size: 'medium',
+    assignedTo: salesRep.id,
   });
 
   const api = await startApi(
@@ -355,6 +359,56 @@ test('company endpoints enforce role-based access control for all roles', async 
   const deletedBody = await adminDeleteRes.json();
   assert.equal(deletedBody.data.company.isArchived, true);
   assert.equal(api.companies.has(smCreatedId), true);
+});
+
+test('representatives can list and view only assigned companies while managers retain full access', async (t) => {
+  const repA = await createUser({
+    name: 'Rep A',
+    email: 'repa@example.com',
+    password: 'password123',
+    role: 'sales_representative',
+  });
+  const repB = await createUser({
+    name: 'Rep B',
+    email: 'repb@example.com',
+    password: 'password123',
+    role: 'sales_representative',
+  });
+  const admin = await createUser({
+    name: 'Admin',
+    email: 'admin-scope@example.com',
+    password: 'password123',
+    role: 'admin',
+  });
+  const manager = await createUser({
+    name: 'Sales Manager',
+    email: 'manager-scope@example.com',
+    password: 'password123',
+    role: 'sales_manager',
+  });
+  const repACompany = makeCompanyDoc({ name: 'Rep A Company', assignedTo: repA.id });
+  const repBCompany = makeCompanyDoc({ name: 'Rep B Company', assignedTo: repB.id });
+  const api = await startApi(t, [repA, repB, admin, manager], [repACompany, repBCompany]);
+  const repAToken = signToken(repA.id);
+
+  const repList = await request(api.url, { token: repAToken });
+  assert.equal(repList.status, 200);
+  const repListBody = await repList.json();
+  assert.equal(repListBody.total, 1);
+  assert.deepEqual(repListBody.data.map((company) => company.id), [repACompany.id]);
+
+  const ownCompany = await request(`${api.url}/${repACompany.id}`, { token: repAToken });
+  assert.equal(ownCompany.status, 200);
+  const foreignCompany = await request(`${api.url}/${repBCompany.id}`, { token: repAToken });
+  assert.equal(foreignCompany.status, 404);
+
+  for (const user of [admin, manager]) {
+    const token = signToken(user.id);
+    const fullList = await request(api.url, { token });
+    assert.equal((await fullList.json()).total, 2);
+    const foreignCompanyForManager = await request(`${api.url}/${repBCompany.id}`, { token });
+    assert.equal(foreignCompanyForManager.status, 200);
+  }
 });
 
 test('company CRUD, validation, size derivation, duplicate website, bad ids, and mass assignment', async (t) => {
@@ -584,7 +638,7 @@ test('company list supports pagination, regex-escaped search, filters, sorting, 
     name: 'Sales Rep',
     email: 'rep@example.com',
     password: 'password123',
-    role: 'sales_representative',
+    role: 'admin',
   });
 
   const seeded = [
