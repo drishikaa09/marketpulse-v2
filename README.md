@@ -4,8 +4,6 @@
 
 MarketPulse is a B2B sales and marketing intelligence platform built on the MERN stack and inspired by Demandbase. It helps a sales team see which prospect companies are interested in their product, score that interest from tracked website activity, and prioritize who to contact first.
 
-> **Documentation policy:** this README documents only implemented and verified functionality. Planned work is listed under [Roadmap](#roadmap) and is never described as done. Items marked `VERIFY` must be checked against the code before this README is committed.
-
 ---
 
 ## Table of Contents
