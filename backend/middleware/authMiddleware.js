@@ -1,5 +1,4 @@
-const { User } = require('../models/User');
-const { verifyToken } = require('../utils/jwt');
+const { getActiveUserFromToken } = require('../utils/socketAuth');
 
 const sendUnauthorized = (res) =>
   res.status(401).json({
@@ -17,15 +16,8 @@ const authenticateToken = async (req, res, next) => {
   }
 
   try {
-    const payload = verifyToken(match[1]);
-    if (!payload || typeof payload !== 'object' || typeof payload.sub !== 'string') {
-      return sendUnauthorized(res);
-    }
-
-    const user = await User.findById(payload.sub);
-    if (!user || !user.isActive) {
-      return sendUnauthorized(res);
-    }
+    const user = await getActiveUserFromToken(match[1]);
+    if (!user) return sendUnauthorized(res);
 
     req.user = user;
     return next();

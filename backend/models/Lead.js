@@ -4,6 +4,8 @@ const LEAD_STATUSES = Object.freeze([
   'new',
   'contacted',
   'qualified',
+  'proposal',
+  'negotiation',
   'converted',
   'lost',
 ]);

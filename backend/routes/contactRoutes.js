@@ -1,5 +1,11 @@
 const express = require('express');
-const { createContact, getContacts } = require('../controllers/contactController');
+const {
+  createContact,
+  deleteContact,
+  getContactById,
+  getContacts,
+  updateContact,
+} = require('../controllers/contactController');
 const { authenticateToken } = require('../middleware/authMiddleware');
 const { authorizeRoles } = require('../middleware/roleMiddleware');
 
@@ -10,13 +16,12 @@ const contactRoles = [
   'sales_representative',
   'marketing_manager',
 ];
+const writeContactRoles = ['admin', 'sales_manager', 'sales_representative'];
 
 router.get('/', authenticateToken, authorizeRoles(...contactRoles), getContacts);
-router.post(
-  '/',
-  authenticateToken,
-  authorizeRoles('admin', 'sales_manager', 'sales_representative'),
-  createContact
-);
+router.get('/:id', authenticateToken, authorizeRoles(...contactRoles), getContactById);
+router.post('/', authenticateToken, authorizeRoles(...writeContactRoles), createContact);
+router.put('/:id', authenticateToken, authorizeRoles(...writeContactRoles), updateContact);
+router.delete('/:id', authenticateToken, authorizeRoles(...writeContactRoles), deleteContact);
 
 module.exports = router;

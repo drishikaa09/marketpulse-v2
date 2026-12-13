@@ -20,6 +20,14 @@ const getContacts = async (req, res) => {
   });
 };
 
+const getContactById = async (req, res) => {
+  const contact = await contactService.getContactById(req.params.id, req.user);
+  return res.status(200).json({
+    success: true,
+    data: { contact: serializeContact(contact) },
+  });
+};
+
 const createContact = async (req, res) => {
   const contact = await contactService.createContact(req.body, req.user);
   return res.status(201).json({
@@ -28,7 +36,26 @@ const createContact = async (req, res) => {
   });
 };
 
+const updateContact = async (req, res) => {
+  const contact = await contactService.updateContact(req.params.id, req.body, req.user);
+  return res.status(200).json({
+    success: true,
+    data: { contact: serializeContact(contact) },
+  });
+};
+
+const deleteContact = async (req, res) => {
+  const contact = await contactService.deleteContact(req.params.id, req.user);
+  return res.status(200).json({
+    success: true,
+    data: { contact: serializeContact(contact) },
+  });
+};
+
 module.exports = {
   getContacts,
+  getContactById,
   createContact,
+  updateContact,
+  deleteContact,
 };

@@ -1,0 +1,49 @@
+@import "tailwindcss";
+
+.text-slate-900,
+.text-slate-800,
+.text-slate-700 { color: #f1f5fa; }
+.text-slate-600,
+.text-slate-500 { color: #91a2b7; }
+.text-slate-400 { color: #91a2b7; }
+.bg-white { background-color: rgba(16,27,43,.95); }
+.bg-slate-50 { background-color: #0a1220; }
+.border-slate-200,
+.border-slate-300,
+.border-slate-100 { border-color: rgba(120,170,255,.14); }
+.divide-slate-200 > :not([hidden]) ~ :not([hidden]),
+.divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: rgba(120,170,255,.10); }
+
+@layer base {
+  :root {
+    --mp-bg: #050912;
+    --mp-secondary: #0a1220;
+    --mp-card: #101b2b;
+    --mp-elevated: #152438;
+    --mp-accent: #20cfff;
+    --mp-blue: #268bff;
+    --mp-muted: #477fa8;
+    --mp-text: #f1f5fa;
+    --mp-secondary-text: #91a2b7;
+    --mp-border: rgba(120,170,255,0.14);
+  }
+  * { box-sizing: border-box; }
+  body {
+    @apply font-sans antialiased;
+    margin: 0;
+    min-width: 320px;
+    min-height: 100vh;
+    background:
+      radial-gradient(circle at 92% -10%, rgba(38,139,255,.13), transparent 22rem),
+      var(--mp-bg);
+    color: var(--mp-text);
+    font-size: 14px;
+  }
+  button, input, select, textarea { font: inherit; }
+  ::selection { background: rgba(32,207,255,.28); }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-thumb { background: #20324b; border-radius: 999px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
+  }
+}

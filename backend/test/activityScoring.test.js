@@ -421,3 +421,196 @@ test('activity tracking, scoring, deduplication, filters, and intent report work
     400
   );
 });
+
+
+test('sales representatives can access activities and intent only for assigned companies', async (t) => {
+  const originals = {
+    userFindById: User.findById,
+    companyFindById: Company.findById,
+    companyFind: Company.find,
+    activityFind: Activity.find,
+    activityCountDocuments: Activity.countDocuments,
+    activityAggregate: Activity.aggregate,
+  };
+
+  const makeUser = async (role, email) => {
+    const user = new User({
+      name: role,
+      email,
+      password: await bcrypt.hash('test-password', 4),
+      role,
+    });
+    user.$isNew = false;
+    user.$__reset();
+    return user;
+  };
+
+  const admin = await makeUser('admin', 'act-admin@example.com');
+  const manager = await makeUser('sales_manager', 'act-sm@example.com');
+  const marketing = await makeUser('marketing_manager', 'act-mm@example.com');
+  const repA = await makeUser('sales_representative', 'act-rep-a@example.com');
+  const repB = await makeUser('sales_representative', 'act-rep-b@example.com');
+
+  const companyA = new Company({ name: 'Rep A Co', assignedTo: repA._id, intentScore: 20 });
+  companyA.$isNew = false;
+  companyA.$__reset();
+  const companyB = new Company({ name: 'Rep B Co', assignedTo: repB._id, intentScore: 30 });
+  companyB.$isNew = false;
+  companyB.$__reset();
+
+  const activityA = new Activity({
+    companyId: companyA._id,
+    eventId: 'rep-a-evt',
+    eventType: 'pricing_page_visit',
+    points: 20,
+    occurredAt: new Date('2026-12-10T10:00:00Z'),
+  });
+  activityA.$isNew = false;
+  activityA.$__reset();
+  const activityB = new Activity({
+    companyId: companyB._id,
+    eventId: 'rep-b-evt',
+    eventType: 'contact_form_submission',
+    points: 30,
+    occurredAt: new Date('2026-12-10T11:00:00Z'),
+  });
+  activityB.$isNew = false;
+  activityB.$__reset();
+
+  const users = new Map([admin, manager, marketing, repA, repB].map((u) => [u.id, u]));
+  const companies = new Map([companyA, companyB].map((c) => [c.id, c]));
+  const activities = [activityA, activityB];
+
+  User.findById = (id) => Promise.resolve(users.get(String(id)) || null);
+  Company.findById = async (id) => companies.get(String(id)) || null;
+  Company.find = (filter = {}) => {
+    const result = [...companies.values()].filter(
+      (c) => !filter.assignedTo || String(c.assignedTo) === String(filter.assignedTo)
+    );
+    const query = {
+      select() {
+        return query;
+      },
+      then(resolve, reject) {
+        return Promise.resolve(result).then(resolve, reject);
+      },
+    };
+    return query;
+  };
+
+  const matchesActivity = (activity, filter = {}) => {
+    if (filter.companyId?.$in) {
+      return filter.companyId.$in.some((id) => String(id) === String(activity.companyId));
+    }
+    if (filter.companyId !== undefined) {
+      return String(activity.companyId) === String(filter.companyId);
+    }
+    return true;
+  };
+
+  Activity.find = (filter = {}) => {
+    let result = activities.filter((a) => matchesActivity(a, filter));
+    const query = {
+      sort() {
+        return query;
+      },
+      skip(n) {
+        result = result.slice(n);
+        return query;
+      },
+      limit(n) {
+        result = result.slice(0, n);
+        return query;
+      },
+      then(resolve, reject) {
+        return Promise.resolve(result).then(resolve, reject);
+      },
+    };
+    return query;
+  };
+  Activity.countDocuments = async (filter = {}) =>
+    activities.filter((a) => matchesActivity(a, filter)).length;
+  Activity.aggregate = async () => [];
+
+  const server = app.listen(0);
+  await new Promise((resolve, reject) => {
+    server.once('listening', resolve);
+    server.once('error', reject);
+  });
+
+  t.after(async () => {
+    User.findById = originals.userFindById;
+    Company.findById = originals.companyFindById;
+    Company.find = originals.companyFind;
+    Activity.find = originals.activityFind;
+    Activity.countDocuments = originals.activityCountDocuments;
+    Activity.aggregate = originals.activityAggregate;
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  const repAToken = signToken(repA.id);
+
+  // Rep listing activities generally receives only assigned company's activities
+  const repListRes = await fetch(`${baseUrl}/api/activities`, {
+    headers: { authorization: `Bearer ${repAToken}` },
+  });
+  assert.equal(repListRes.status, 200);
+  const repListBody = await repListRes.json();
+  assert.equal(repListBody.data.pagination.total, 1);
+  assert.equal(repListBody.data.activities[0].companyId, companyA.id);
+
+  // Rep filtering by assigned companyId -> 200; unassigned companyId -> 403
+  assert.equal(
+    (
+      await fetch(`${baseUrl}/api/activities?companyId=${companyA.id}`, {
+        headers: { authorization: `Bearer ${repAToken}` },
+      })
+    ).status,
+    200
+  );
+  assert.equal(
+    (
+      await fetch(`${baseUrl}/api/activities?companyId=${companyB.id}`, {
+        headers: { authorization: `Bearer ${repAToken}` },
+      })
+    ).status,
+    403
+  );
+
+  // Rep reading intent: assigned -> 200, unassigned -> 403
+  assert.equal(
+    (
+      await fetch(`${baseUrl}/api/companies/${companyA.id}/intent`, {
+        headers: { authorization: `Bearer ${repAToken}` },
+      })
+    ).status,
+    200
+  );
+  assert.equal(
+    (
+      await fetch(`${baseUrl}/api/companies/${companyB.id}/intent`, {
+        headers: { authorization: `Bearer ${repAToken}` },
+      })
+    ).status,
+    403
+  );
+
+  // Admin, sales_manager, and marketing_manager retain access to all companies
+  for (const privileged of [admin, manager, marketing]) {
+    const token = signToken(privileged.id);
+    const listAll = await fetch(`${baseUrl}/api/activities`, {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    assert.equal(listAll.status, 200);
+    assert.equal((await listAll.json()).data.pagination.total, 2);
+    assert.equal(
+      (
+        await fetch(`${baseUrl}/api/companies/${companyB.id}/intent`, {
+          headers: { authorization: `Bearer ${token}` },
+        })
+      ).status,
+      200
+    );
+  }
+});

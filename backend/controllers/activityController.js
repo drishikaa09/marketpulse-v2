@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const { Activity, ACTIVITY_EVENT_TYPES } = require('../models/Activity');
 const { Company } = require('../models/Company');
+const activityService = require('../services/activityService');
 
 const EVENT_POINTS = Object.freeze({
   homepage_visit: 5,
@@ -114,59 +115,8 @@ const recordActivity = async (req, res) => {
   if (validationMessage) {
     return sendValidationError(res, validationMessage);
   }
-
-  const eventId = body.eventId.trim();
-  const duplicate = await Activity.findOne({ eventId });
-  if (duplicate) {
-    return createDuplicateResponse(res);
-  }
-
-  const company = await Company.findById(body.companyId);
-  if (!company) {
-    return res.status(404).json({ success: false, message: 'Company not found' });
-  }
-  if (company.isArchived) {
-    return sendValidationError(res, 'Archived companies cannot receive activities');
-  }
-
-  const occurredAt = body.occurredAt === undefined ? new Date() : new Date(body.occurredAt);
-  let points = EVENT_POINTS[body.eventType];
-  if (body.eventType === 'repeated_visit') {
-    const { start, end } = getUtcDayBounds(occurredAt);
-    const earlierVisit = await Activity.findOne({
-      companyId: company._id,
-      eventType: 'repeated_visit',
-      occurredAt: { $gte: start, $lt: end },
-    });
-    if (earlierVisit) {
-      points = 0;
-    }
-  }
-
-  const activity = new Activity({
-    companyId: company._id,
-    eventId,
-    eventType: body.eventType,
-    page: body.page,
-    sessionId: body.sessionId,
-    metadata: body.metadata,
-    occurredAt,
-    points,
-  });
-
-  try {
-    await activity.save();
-  } catch (error) {
-    if (error.code === 11000) {
-      const eventWithSameId = await Activity.findOne({ eventId });
-      if (eventWithSameId) {
-        return createDuplicateResponse(res);
-      }
-    }
-    throw error;
-  }
-
-  await recomputeCompanyIntent(company);
+  const { duplicate, activity } = await activityService.recordActivity(body);
+  if (duplicate) return createDuplicateResponse(res);
   return res.status(201).json({
     success: true,
     duplicate: false,
@@ -193,6 +143,7 @@ const listActivities = async (req, res) => {
   }
 
   const filter = {};
+  let requestedCompanyId;
   if (req.query.companyId !== undefined) {
     if (
       typeof req.query.companyId !== 'string' ||
@@ -200,7 +151,22 @@ const listActivities = async (req, res) => {
     ) {
       return sendValidationError(res, 'A valid companyId is required');
     }
-    filter.companyId = new mongoose.Types.ObjectId(req.query.companyId);
+    requestedCompanyId = req.query.companyId;
+    filter.companyId = new mongoose.Types.ObjectId(requestedCompanyId);
+  }
+  if (req.user.role === 'sales_representative') {
+    const assignedCompanies = await Company.find({ assignedTo: req.user._id }).select('_id');
+    const assignedIds = assignedCompanies.map((company) => String(company._id));
+    if (requestedCompanyId) {
+      if (!assignedIds.includes(requestedCompanyId)) {
+        return res.status(403).json({
+          success: false,
+          message: 'Company is not assigned to this sales representative',
+        });
+      }
+    } else {
+      filter.companyId = { $in: assignedCompanies.map((company) => company._id) };
+    }
   }
   if (req.query.eventType !== undefined) {
     if (
@@ -251,6 +217,15 @@ const getCompanyIntent = async (req, res) => {
   if (!company) {
     return res.status(404).json({ success: false, message: 'Company not found' });
   }
+  if (
+    req.user.role === 'sales_representative' &&
+    (!company.assignedTo || String(company.assignedTo) !== String(req.user._id))
+  ) {
+    return res.status(403).json({
+      success: false,
+      message: 'Company is not assigned to this sales representative',
+    });
+  }
 
   const groups = await Activity.aggregate([
     { $match: { companyId: company._id } },
@@ -284,7 +259,7 @@ const getCompanyIntent = async (req, res) => {
 };
 
 module.exports = {
-  EVENT_POINTS,
+  EVENT_POINTS: activityService.EVENT_POINTS,
   recordActivity,
   listActivities,
   getCompanyIntent,
